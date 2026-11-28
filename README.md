@@ -20,10 +20,13 @@ Open http://localhost:8000/. Set `XNULINUX_OUTPUT` to an alternative build outpu
 ## Layout
 
 - `build.py`: static generator and manifest validation
+- `portal.py`: pinned GitHub snapshot, statistics and safe Markdown rendering
 - `assets/`: CSS, JavaScript and public editorial artwork
 - `templates/`: static page content and project mascot
 
-The production site checks the public manifest periodically. Private deployment configuration, credentials, TLS keys and unpublished research are not included.
+The production site checks the public manifest, pinned main commit and public GitHub statistics every 15 minutes. It regenerates the site only when its input fingerprint changes (or when XNULINUX_FORCE_BUILD=1 is set). Public documentation is mirrored from that same immutable commit. The built-in Markdown renderer supports common headings, links, tables, lists and code blocks; raw HTML is escaped and complex Markdown remains available via the original source link. GitHub API failure preserves the previous validated build. No secrets or remote code execution are needed.
+
+RSS and Atom preserve up to 30 observed public checkpoint entries. The feed uses the public commit timestamp, not an invented test or release date. Star, fork, commit and contributor figures come from the public GitHub API and may lag. No package is published by this website generator. Private deployment configuration, credentials, TLS keys and unpublished research are not included.
 
 ## Contributing
 
