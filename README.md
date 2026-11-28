@@ -1,0 +1,36 @@
+# XNULINUX website
+
+Source for [xnulinux.mikorist.com](https://xnulinux.mikorist.com/), the public website of the independent [XNULINUX x86_64](https://github.com/mikorist/xnulinux-x86_64) research project.
+
+**XNU for the PC.** Adapt XNU to the PC, not the PC to the Mac.
+
+This repository contains the website, not the XNU kernel, FKI or Darwin runtime. The engineering repository and its published qualification evidence remain authoritative. XNULINUX is experimental and not an installable operating system.
+
+## Build locally
+
+Requirements: Python 3.10+ and HTTPS access to the public project manifest. No Node.js, database, external Python packages or root privileges are required.
+
+```sh
+python3 build.py
+python3 -m http.server 8000 --directory releases/current
+```
+
+Open http://localhost:8000/. Set `XNULINUX_OUTPUT` to an alternative build output directory if needed. The generator reads the public `PROJECT-STATE.json`, validates checkpoint and input counts, renders HTML, metadata, RSS, search index, press material and sitemap, checks local links and XML, and switches the current release only after validation. It does not execute downloaded project code. Previous output remains available if the manifest is unavailable or invalid. The local output directory is ignored by Git.
+
+## Layout
+
+- `build.py`: static generator and manifest validation
+- `assets/`: CSS, JavaScript and public editorial artwork
+- `templates/`: static page content and project mascot
+
+The production site checks the public manifest periodically. Private deployment configuration, credentials, TLS keys and unpublished research are not included.
+
+## Contributing
+
+Website corrections and accessibility improvements belong here. Kernel development, hardware tests and technical qualification belong in the main [XNULINUX repository](https://github.com/mikorist/xnulinux-x86_64). Do not represent a scoped test as complete platform support or imply affiliation with Apple. Preserve upstream attribution and distinguish research goals from demonstrated results.
+
+## Attribution
+
+XNULINUX x86_64 is derived from [AFK-surf/xnulinux](https://github.com/AFK-surf/xnulinux). The project mascot is copied from the x86_64 project's public source tree. XNU, Darwin, Intel and AMD references identify their respective technologies and owners. The project is independent and not affiliated with Apple Inc.
+
+Website code and text are distributed under the MIT license; see LICENSE. The project mascot and editorial artwork are excluded from that blanket grant; see ASSETS.md.

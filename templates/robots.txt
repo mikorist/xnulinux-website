@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://xnulinux.mikorist.com/sitemap.xml
