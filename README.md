@@ -17,6 +17,10 @@ python3 -m http.server 8000 --directory releases/current
 
 Open http://localhost:8000/. Set `XNULINUX_OUTPUT` to an alternative build output directory if needed. The generator reads the public `PROJECT-STATE.json`, validates checkpoint and input counts, renders HTML, metadata, RSS, search index, press material and sitemap, checks local links and XML, and switches the current release only after validation. It does not execute downloaded project code. Previous output remains available if the manifest is unavailable or invalid. The local output directory is ignored by Git.
 
+## Optional analytics
+
+Analytics are disabled by default. The deployment can set the environment variable `XNULINUX_GA4_ID` to its own GA4 Measurement ID. On the production hostname, the Google tag loads only after explicit opt-in; advertising consent remains denied. Consent can be withdrawn via Analytics settings. The configured ID is rendered into public HTML, not kept in the source repository. Changing the setting invalidates the build fingerprint. Do not commit deployment-specific IDs or private configuration.
+
 ## Layout
 
 - `build.py`: static generator and manifest validation

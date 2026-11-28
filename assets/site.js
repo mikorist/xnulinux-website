@@ -4,7 +4,9 @@
 /* Optional GA4: basic consent mode, no Google request before opt-in. */
 ;(()=>{
   if(location.hostname!=='xnulinux.mikorist.com')return;
-  const id='G-6VFJB3XTTL',key='xnulinux-analytics-v1',days=180,ttl=days*86400000;
+  const id=document.documentElement.dataset.analyticsId;
+  if(!id||!/^G-[A-Z0-9]{6,32}$/.test(id))return;
+  const key='xnulinux-analytics-v1',days=180,ttl=days*86400000;
   const notice=document.getElementById('analytics-notice'),accept=document.getElementById('analytics-accept'),reject=document.getElementById('analytics-reject');
   if(!notice||!accept||!reject)return;
   const disable='ga-disable-'+id;
