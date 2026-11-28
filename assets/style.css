@@ -63,3 +63,4 @@ pre{max-width:100%;min-width:0;overflow-x:auto;overscroll-behavior-inline:contai
 }
 @media(pointer:coarse){.button,.donate-button,.theme-toggle,.github,.nav-toggle{min-height:44px}}
 @media print{.site-header,footer,.skip,.header-actions,.donation{display:none!important}html{color-scheme:light}body{background:white;color:black}.wrap{width:100%;padding:0}.panel,.metric,article,.tiles article{background:white;color:black;box-shadow:none;border-color:#bbb}a{color:#075a51}.table-wrap,pre{overflow:visible}pre{white-space:pre-wrap;overflow-wrap:anywhere}img,svg{max-width:100%}h2,h3{break-after:avoid}}
+.license-strip{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 30px}.license-strip a{display:inline-flex;align-items:center;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);font-size:13px;font-weight:650;overflow-wrap:anywhere;min-height:40px}.license-strip a:hover{border-color:var(--accent)}
