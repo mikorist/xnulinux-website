@@ -34,3 +34,10 @@ Website corrections and accessibility improvements belong here. Kernel developme
 XNULINUX x86_64 is derived from [AFK-surf/xnulinux](https://github.com/AFK-surf/xnulinux). The project mascot is copied from the x86_64 project's public source tree. XNU, Darwin, Intel and AMD references identify their respective technologies and owners. The project is independent and not affiliated with Apple Inc.
 
 Website code and text are distributed under the MIT license; see LICENSE. The project mascot and editorial artwork are excluded from that blanket grant; see ASSETS.md.
+
+<p align="center">
+  <sub>Support the maintainer via the existing <a href="https://diyaudio.rs/">diyAudio.rs</a> donation button. Thank you!</sub>
+</p>
+<p align="center">
+  <a href="https://www.paypal.com/cgi-bin/webscr?cmd=_s-xclick&amp;hosted_button_id=AEXH39XRNHZQ2&amp;currency_code=EUR"><img src="https://img.shields.io/badge/PayPal-donate-0070BA?logo=paypal&amp;logoColor=white" alt="Donate via PayPal"></a>
+</p>
