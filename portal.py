@@ -105,7 +105,7 @@ def markdown(text,sha,lookup,current):
             head=cells(s);i+=2;rows=[]
             while i<len(lines) and "|" in lines[i] and lines[i].strip():
                 rows.append(cells(lines[i]));i+=1
-            out.append('<div class="table-wrap"><table><thead><tr>'+''.join("<th>"+x+"</th>" for x in head)+'</tr></thead><tbody>'+''.join("<tr>"+''.join("<td>"+x+"</td>" for x in row)+"</tr>" for row in rows)+'</tbody></table></div>');continue
+            out.append('<div class="table-wrap" tabindex="0" role="region" aria-label="Scrollable data table"><table><thead><tr>'+''.join("<th>"+x+"</th>" for x in head)+'</tr></thead><tbody>'+''.join("<tr>"+''.join("<td>"+x+"</td>" for x in row)+"</tr>" for row in rows)+'</tbody></table></div>');continue
         m=re.match(r"^(?:[-+*]|\d+[.)])\s+(.+)$",s)
         if m:
             flush();tag="ol" if s[0].isdigit() else "ul";items=[]
