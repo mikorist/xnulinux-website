@@ -3,6 +3,11 @@ import hashlib, html, json, posixpath, re, urllib.parse, urllib.request
 REPO="https://github.com/mikorist/xnulinux-x86_64"
 API="https://api.github.com/repos/mikorist/xnulinux-x86_64/"
 RAW="https://raw.githubusercontent.com/mikorist/xnulinux-x86_64/"
+def checkpoint_label(n):
+    if type(n) is not int or not 1 <= n <= 1998:
+        raise ValueError("unsupported research ordinal")
+    return f"CP{n:03d}" if n <= 999 else f"DP{n-999:03d}"
+
 def esc(x):return html.escape(str(x),quote=True)
 def request(url,limit=2000000):
     req=urllib.request.Request(url,headers={"User-Agent":"XNULINUX-website/3.0","Accept":"application/vnd.github+json" if url.startswith(API.rstrip("/")) else "text/plain"})
@@ -131,4 +136,4 @@ def statistics(gh):
     cells="".join(f'<a href="{REPO}/{url}"><strong>{gh[key]:,}</strong><span>{label}</span></a>' for key,label,url in vals if gh.get(key) is not None)
     return f'<div class="github-strip" aria-label="GitHub repository statistics">{cells}<a class="star-project" href="{REPO}">☆ Star on GitHub ↗</a></div>'
 def milestones(history,total):
-    return '<div class="latest-list">'+''.join(f'<a href="/changelog/#cp{cp}"><span class="kicker">CP{cp}</span><span>{n:,} / {total:,} regenerated inputs</span><span aria-hidden="true">→</span></a>' for cp,n,r in history[-3:][::-1])+'</div>'
+    return '<div class="latest-list">'+''.join(f'<a href="/changelog/#cp{cp}"><span class="kicker">{checkpoint_label(cp)}</span><span>{n:,} / {total:,} regenerated inputs</span><span aria-hidden="true">→</span></a>' for cp,n,r in history[-3:][::-1])+'</div>'
