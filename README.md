@@ -32,6 +32,8 @@ Analytics are disabled by default. The deployment can set the environment variab
 - `assets/`: CSS, JavaScript and public editorial artwork
 - `templates/`: static page content and project mascot
 
+The portal distinguishes the latest published research from the historical CP602 object inventory. Track A (input reproduction), Track B (standalone functionality), and Track C (hosted integration) have independent evidence and qualification gates. The standalone summary prefers the current published standalone field, with a fallback to older functional evidence. No unpublished internal checkpoint is used.
+
 The production site checks the public manifest, pinned main commit and public GitHub statistics every 15 minutes. It regenerates the site only when its input fingerprint changes (or when XNULINUX_FORCE_BUILD=1 is set). Public documentation is mirrored from that same immutable commit. The built-in Markdown renderer supports common headings, links, tables, lists and code blocks; raw HTML is escaped and complex Markdown remains available via the original source link. GitHub API failure preserves the previous validated build. No secrets or remote code execution are needed.
 
 RSS and Atom preserve up to 30 observed public checkpoint entries. The feed uses the public commit timestamp, not an invented test or release date. Star, fork, commit and contributor figures come from the public GitHub API and may lag. No package is published by this website generator. Private deployment configuration, credentials, TLS keys and unpublished research are not included.
