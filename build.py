@@ -199,11 +199,184 @@ for slug,(t,desc,b) in list(custom.items()):
 t,desc,b=custom['licensing']
 custom['licensing']=(t,desc,b+f'<div class="panel next-step"><span class="kicker">PUBLIC SOURCE LICENSE CLEARANCE / {checkpoint_label(cp)}</span><p>{gate("source_license_clearance")} <a href="/status/">Current qualification and release boundaries →</a></p><p class="fine">The status reflects the published manifest. A scoped result does not by itself authorize redistribution.</p></div>'+source_note())
 asset_version=hashlib.sha256((SRC/'assets'/'style.css').read_bytes()+(SRC/'assets'/'site.js').read_bytes()).hexdigest()[:12]
+
+# Search metadata is separate from visible page/navigation labels.
+SEO = {
+    '': (
+        'XNULINUX x86_64 | XNU and Darwin on Intel & AMD Linux PCs',
+        'Open-source research exploring Linux-hosted XNU, Darwin and macOS application compatibility on Intel and AMD x86_64 PCs. Experimental; no installable release yet.',
+    ),
+    'status': (
+        'Development status and qualification',
+        'Follow published XNULINUX kernel research, Intel and AMD qualification, reproducible build progress and the remaining Linux-hosted execution gates.',
+    ),
+    'research': (
+        'Research and evidence',
+        'Explore traceable XNU and Darwin research, reproducible experiments, regression tests, negative results and source evidence for the x86_64 platform.',
+    ),
+    'changelog': (
+        'Research changelog',
+        'Track published XNULINUX research milestones, changes to kernel input reproduction and the scope of verified Intel and AMD results.',
+    ),
+    'devlog': (
+        'Development log',
+        'Follow the XNULINUX development journal and published research records for the experimental Linux-hosted XNU and Darwin platform.',
+    ),
+    'press': (
+        'Press and media kit',
+        'Find XNULINUX project facts, architecture artwork, press resources and evidence-backed information about experimental XNU on Linux PCs.',
+    ),
+    'privacy': (
+        'Privacy and analytics',
+        'Read the XNULINUX website privacy notice and how optional analytics consent is handled.',
+    ),
+    'credits': (
+        'Credits and attribution',
+        'Read XNULINUX upstream acknowledgements, project credits and attribution for the independent x86_64 research platform.',
+    ),
+    'build': (
+        'Build and public component tests',
+        'Explore XNULINUX build requirements, reviewed public userspace tests and the current boundaries of reproducible kernel builds on Linux.',
+    ),
+    'architecture': (
+        'XNU on Linux: platform architecture',
+        'Explore the intended XNULINUX architecture, shared Intel and AMD machine layer, Linux host interface and planned Darwin execution modes.',
+    ),
+    'hardware': (
+        'Intel and AMD hardware compatibility',
+        'Review evidence for Intel and AMD x86_64 CPU models, hardware qualification, Linux hosts and the limits of current XNULINUX compatibility.',
+    ),
+    'faq': (
+        'FAQ: XNU, Darwin and macOS on Linux',
+        'Answers to common questions about XNULINUX, Intel and AMD PCs, Hackintosh alternatives, experimental builds and planned macOS compatibility.',
+    ),
+    'downloads': (
+        'Downloads and release status',
+        'Check whether public XNULINUX experimental packages are available, what can be tested now and which release qualification gates remain.',
+    ),
+    'licensing': (
+        'Open-source licensing and provenance',
+        'Learn how XNULINUX reviews source provenance, replaces restricted dependencies and separates licensing clearance from technical qualification.',
+    ),
+    'roadmap': (
+        'Development roadmap and milestones',
+        'Explore the XNULINUX roadmap for Monterey, Tahoe, Intel and AMD support, Linux-hosted execution and independently qualified releases.',
+    ),
+    'docs': (
+        'Technical documentation',
+        'Read XNULINUX technical documentation on architecture, hardware, testing, build reproduction, licensing and published research evidence.',
+    ),
+    'about': (
+        'About the XNULINUX project',
+        'Learn why XNULINUX explores adapting XNU to ordinary Intel and AMD Linux PCs rather than making a PC imitate a Mac.',
+    ),
+    'community': (
+        'Community and contributions',
+        'Find ways to follow XNULINUX, contribute documentation, report reproducible test results and help with independent hardware testing.',
+    ),
+    'performance': (
+        'FKI performance and latency research',
+        'Explore measured Foreign Kernel Interface latency, histograms and extreme events, with explicit experimental scope and performance limitations.',
+    ),
+    'docs/read/getting-started': (
+        'Getting started: developer guide',
+        'Start exploring the XNULINUX research tree, public Linux userspace tests and current limitations for macOS, Hackintosh and Linux users.',
+    ),
+    'docs/read/architecture': (
+        'Architecture reference',
+        'Read the published technical architecture reference for XNU, Darwin, FKI and Linux host integration on Intel and AMD PCs.',
+    ),
+    'docs/read/hardware': (
+        'Hardware qualification reference',
+        'Read the published hardware evidence and qualification boundaries for XNULINUX CPU models, Linux hosts and physical Intel and AMD systems.',
+    ),
+    'docs/read/qualification': (
+        'Qualification matrix',
+        'Read the published XNULINUX qualification matrix distinguishing scoped PASS, HOLD and planned functionality across research milestones.',
+    ),
+    'docs/read/roadmap': (
+        'Technical roadmap reference',
+        'Read the published engineering roadmap, acceptance criteria and independent development tracks for XNULINUX.',
+    ),
+    'docs/read/versions': (
+        'XNU version targets',
+        'Read the published XNULINUX version strategy for Monterey, Tahoe and later research targets, with separate compatibility and qualification gates.',
+    ),
+    'docs/read/faq': (
+        'Technical FAQ reference',
+        'Read detailed answers from the published XNULINUX FAQ about architecture, supported research scope, tests and release limitations.',
+    ),
+    'docs/read/tests': (
+        'Public test suites',
+        'Read instructions for the reviewed Mach-O structural validator and replay evidence verifier, runnable without root or Apple system images.',
+    ),
+    'docs/read/evidence': (
+        'Evidence index reference',
+        'Find the published XNULINUX evidence index linking scoped experiments, primary results and qualification records.',
+    ),
+    'docs/read/research': (
+        'Research chronology reference',
+        'Follow the chronological published XNULINUX research record, including successful experiments, failures and unresolved qualification boundaries.',
+    ),
+    'docs/read/monograph': (
+        'Research monograph',
+        'Read the XNULINUX research monograph documenting the technical investigation, experimental decisions and evidence behind the x86_64 project.',
+    ),
+    'docs/read/latest': (
+        'Latest research report',
+        'Read the latest published XNULINUX research report and its scoped results, remaining blockers and links to reproducible evidence.',
+    ),
+    'docs/read/distribution': (
+        'Distribution plan reference',
+        'Read the XNULINUX distribution plan for research tools, experimental packages and release gates, including source and licensing requirements.',
+    ),
+    'docs/read/publication': (
+        'Publication workflow reference',
+        'Read the published XNULINUX evidence review and documentation workflow, including technical accuracy, source clearance and release boundaries.',
+    ),
+}
+
+def seo_meta(slug,title,desc):
+    title,desc=SEO.get(slug,(title,desc))
+    return (title if not slug else title+" | XNULINUX x86_64"),desc
+
+def seo_schema():
+    return {"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":BASE+"/#website","name":"XNULINUX x86_64","url":BASE+"/","description":SEO[""][1],"inLanguage":"en","sameAs":[REPO],"about":{"@id":BASE+"/#source"}},{"@type":"SoftwareSourceCode","@id":BASE+"/#source","name":"XNULINUX x86_64","description":SEO[""][1],"url":BASE+"/","codeRepository":REPO,"runtimePlatform":"Linux (experimental x86_64 research)","keywords":"XNU, Darwin, Linux, Intel, AMD, x86_64, macOS compatibility, kernel research"}]}
+
+# Track significant main-content changes, not sync time or pinned-link churn.
+def seo_content_hash(body):
+    body=re.sub(r'<p class="source-note">.*?</p>', "", body, flags=re.S)
+    body=re.sub(r'PUBLIC DOCUMENT / [0-9a-f]{8}', "PUBLIC DOCUMENT", body)
+    body=re.sub(r'(/(?:blob|commit)/)[0-9a-f]{40}', r'\1PIN', body)
+    return hashlib.sha256(plain(body).encode()).hexdigest()
+
+def sitemap_for(stage):
+    old_path=OUT/"current"/"seo-page-history.json"
+    old=json.loads(old_path.read_text()) if old_path.exists() else {}
+    if not isinstance(old,dict): raise ValueError("invalid SEO page history")
+    history={}
+    root=ET.Element("urlset",xmlns="http://www.sitemaps.org/schemas/sitemap/0.9")
+    for slug,(_,_,body) in custom.items():
+        digest=seo_content_hash(body)
+        entry=old.get(slug,{})
+        if entry.get("hash")==digest:
+            date=entry.get("lastmod")
+        elif slug in old or not (OUT/"current"/slug/"index.html").exists():
+            date=now.date().isoformat()
+        else:
+            date=None  # Existing page without verified prior content history.
+        history[slug]={"hash":digest,"lastmod":date}
+        item=ET.SubElement(root,"url")
+        ET.SubElement(item,"loc").text=BASE+"/"+(slug+"/" if slug else "")
+        if date: ET.SubElement(item,"lastmod").text=date
+    (stage/"seo-page-history.json").write_text(json.dumps(history,sort_keys=True)+"\n")
+    ET.ElementTree(root).write(stage/"sitemap.xml",encoding="utf-8",xml_declaration=True)
+
 def render(slug,title,desc,body):
     url=BASE+'/'+(slug+'/' if slug else '')
-    title=title+' | XNULINUX x86_64'
+    title,desc=seo_meta(slug,title,desc)
     navhtml=''.join(f'<a href="/{s+"/" if s else ""}"'+(' aria-current="page"' if s==slug else '')+f'>{e(t)}</a>' for s,t in nav)
-    return f'''<!doctype html><html lang="en" data-theme="dark" data-analytics-id="{e(analytics_id)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark light"><meta name="theme-color" content="#0a1118"><title>{e(title)}</title><meta name="description" content="{e(desc)}"><link rel="canonical" href="{url}"><link rel="icon" href="/logo.svg" type="image/svg+xml"><link rel="stylesheet" href="/style.css?v={asset_version}"><link rel="alternate" type="application/rss+xml" title="XNULINUX research" href="/rss.xml"><link rel="alternate" type="application/atom+xml" title="XNULINUX research" href="/atom.xml"><meta property="og:type" content="website"><meta property="og:site_name" content="XNULINUX x86_64"><meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(desc)}"><meta property="og:url" content="{url}"><meta property="og:image" content="{BASE}/media/social.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="{e(title)}"><meta name="twitter:description" content="{e(desc)}"><meta name="twitter:image" content="{BASE}/media/social.png"><script src="/site.js?v={asset_version}" defer></script><script type="application/ld+json">{json.dumps({"@context":"https://schema.org","@type":"WebSite","name":"XNULINUX x86_64","url":BASE,"description":"Independent experimental open-source XNU/Darwin compatibility research.","sameAs":[REPO]})}</script></head><body><a class="skip" href="#main">Skip to content</a><header class="site-header"><div class="wrap"><div class="headerline"><a class="brand" href="/"><img src="/logo.svg" alt="" width="44" height="44"><span>XNULINUX <small>x86_64</small></span></a><div class="header-actions"><div class="search"><input type="search" id="q" aria-label="Search website" placeholder="Search site…"><div id="results" aria-live="polite" hidden></div></div><button class="theme-toggle" id="theme" aria-label="Switch color theme" title="Switch color theme">◐</button><a class="github" href="{REPO}">GitHub ↗</a></div></div><button type="button" id="nav-toggle" class="nav-toggle" aria-expanded="false" aria-controls="site-nav" hidden><span aria-hidden="true">☰</span> Menu</button><nav id="site-nav" aria-label="Main navigation">{navhtml}</nav></div></header><section id="analytics-notice" class="analytics-notice" aria-label="Analytics preferences" hidden><div class="wrap analytics-inner"><div><strong>Optional analytics</strong><p>Allow Google Analytics to help us understand how this site is used? <a href="/privacy/">Privacy details</a>.</p></div><div class="analytics-actions"><button type="button" class="analytics-choice" id="analytics-reject">Decline</button><button type="button" class="analytics-choice" id="analytics-accept">Allow analytics</button></div></div></section><main id="main" class="wrap">{body}</main><footer><div class="wrap"><div class="footer-grid"><div><a class="brand" href="/"><img src="/logo.svg" alt="" width="44" height="44"><span>XNULINUX <small>x86_64</small></span></a><p>Independent experimental research.<br>Adapt XNU to the PC, not the PC to the Mac.</p></div><div><h3>Project</h3><a href="/about/">About</a><a href="/roadmap/">Roadmap</a><a href="/hardware/">Hardware</a><a href="/downloads/">Downloads</a></div><div><h3>Development</h3><a href="/build/">Build &amp; test</a><a href="/research/">Research</a><a href="/performance/">Performance &amp; Latency</a><a href="/changelog/">Changelog</a><a href="/devlog/">Devlog</a><a href="/rss.xml">RSS feed</a><a href="/atom.xml">Atom feed</a></div><div><h3>Information</h3><a href="/press/">Press &amp; media</a><a href="/faq/">FAQ</a><a href="/licensing/">Licensing</a><a href="/credits/">Credits &amp; attribution</a><a href="/privacy/">Privacy</a><button type="button" class="analytics-settings" data-analytics-settings hidden>Analytics settings</button><a href="https://github.com/mikorist/xnulinux-website">Website source ↗</a></div></div><div class="donation"><p>Support the maintainer via the existing <a href="https://diyaudio.rs/">diyAudio.rs</a> donation button. Thank you!</p><a class="donate-button" href="https://www.paypal.com/cgi-bin/webscr?cmd=_s-xclick&amp;hosted_button_id=AEXH39XRNHZQ2&amp;currency_code=EUR" rel="noopener noreferrer"><span class="paypal-mark" aria-hidden="true">P</span> Donate via PayPal</a></div><p class="fine" style="margin:16px 0;text-align:center"><em>If you’re in a hurry, remember: The compiler may ignore copyright. We don't.</em></p><div class="footer-bottom"><span>Hosted by <a href="https://mikorist.com">Mikorist</a>. Not affiliated with Apple Inc.</span><span>Public research {checkpoint_label(cp)} · <a href="{REPO}">Source ↗</a></span></div></div></footer></body></html>'''
+    return f'''<!doctype html><html lang="en" data-theme="dark" data-analytics-id="{e(analytics_id)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark light"><meta name="theme-color" content="#0a1118"><title>{e(title)}</title><meta name="description" content="{e(desc)}"><link rel="canonical" href="{url}"><link rel="icon" href="/logo.svg" type="image/svg+xml"><link rel="stylesheet" href="/style.css?v={asset_version}"><link rel="alternate" type="application/rss+xml" title="XNULINUX research" href="/rss.xml"><link rel="alternate" type="application/atom+xml" title="XNULINUX research" href="/atom.xml"><meta property="og:type" content="website"><meta property="og:locale" content="en_US"><meta property="og:site_name" content="XNULINUX x86_64"><meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(desc)}"><meta property="og:url" content="{url}"><meta property="og:image" content="{BASE}/media/social.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="XNULINUX x86_64 project artwork"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="{e(title)}"><meta name="twitter:description" content="{e(desc)}"><meta name="twitter:image" content="{BASE}/media/social.png"><meta name="twitter:image:alt" content="XNULINUX x86_64 project artwork"><script src="/site.js?v={asset_version}" defer></script><script type="application/ld+json">{json.dumps(seo_schema())}</script></head><body><a class="skip" href="#main">Skip to content</a><header class="site-header"><div class="wrap"><div class="headerline"><a class="brand" href="/"><img src="/logo.svg" alt="" width="44" height="44"><span>XNULINUX <small>x86_64</small></span></a><div class="header-actions"><div class="search"><input type="search" id="q" aria-label="Search website" placeholder="Search site…"><div id="results" aria-live="polite" hidden></div></div><button class="theme-toggle" id="theme" aria-label="Switch color theme" title="Switch color theme">◐</button><a class="github" href="{REPO}">GitHub ↗</a></div></div><button type="button" id="nav-toggle" class="nav-toggle" aria-expanded="false" aria-controls="site-nav" hidden><span aria-hidden="true">☰</span> Menu</button><nav id="site-nav" aria-label="Main navigation">{navhtml}</nav></div></header><section id="analytics-notice" class="analytics-notice" aria-label="Analytics preferences" hidden><div class="wrap analytics-inner"><div><strong>Optional analytics</strong><p>Allow Google Analytics to help us understand how this site is used? <a href="/privacy/">Privacy details</a>.</p></div><div class="analytics-actions"><button type="button" class="analytics-choice" id="analytics-reject">Decline</button><button type="button" class="analytics-choice" id="analytics-accept">Allow analytics</button></div></div></section><main id="main" class="wrap">{body}</main><footer><div class="wrap"><div class="footer-grid"><div><a class="brand" href="/"><img src="/logo.svg" alt="" width="44" height="44"><span>XNULINUX <small>x86_64</small></span></a><p>Independent experimental research.<br>Adapt XNU to the PC, not the PC to the Mac.</p></div><div><h3>Project</h3><a href="/about/">About</a><a href="/roadmap/">Roadmap</a><a href="/hardware/">Hardware</a><a href="/downloads/">Downloads</a></div><div><h3>Development</h3><a href="/build/">Build &amp; test</a><a href="/research/">Research</a><a href="/performance/">Performance &amp; Latency</a><a href="/changelog/">Changelog</a><a href="/devlog/">Devlog</a><a href="/rss.xml">RSS feed</a><a href="/atom.xml">Atom feed</a></div><div><h3>Information</h3><a href="/press/">Press &amp; media</a><a href="/faq/">FAQ</a><a href="/licensing/">Licensing</a><a href="/credits/">Credits &amp; attribution</a><a href="/privacy/">Privacy</a><button type="button" class="analytics-settings" data-analytics-settings hidden>Analytics settings</button><a href="https://github.com/mikorist/xnulinux-website">Website source ↗</a></div></div><div class="donation"><p>Support the maintainer via the existing <a href="https://diyaudio.rs/">diyAudio.rs</a> donation button. Thank you!</p><a class="donate-button" href="https://www.paypal.com/cgi-bin/webscr?cmd=_s-xclick&amp;hosted_button_id=AEXH39XRNHZQ2&amp;currency_code=EUR" rel="noopener noreferrer"><span class="paypal-mark" aria-hidden="true">P</span> Donate via PayPal</a></div><p class="fine" style="margin:16px 0;text-align:center"><em>If you’re in a hurry, remember: The compiler may ignore copyright. We don't.</em></p><div class="footer-bottom"><span>Hosted by <a href="https://mikorist.com">Mikorist</a>. Not affiliated with Apple Inc.</span><span>Public research {checkpoint_label(cp)} · <a href="{REPO}">Source ↗</a></span></div></div></footer></body></html>'''
 stage=P.Path(tempfile.mkdtemp(prefix='build-',dir=OUT))
 try:
     os.chmod(stage,0o755)
@@ -262,7 +435,7 @@ Artwork identifies the project; retain attribution and review source notices.
         for name,arc in [('logo.svg','xnulinux-logo.svg'),('media/social.png','xnulinux-social.png'),('media/fact-sheet.txt','fact-sheet.txt'),('media/architecture.svg','xnulinux-architecture.svg')]:z.write(stage/name,arc)
     (stage/'project-summary.json').write_text(json.dumps({'source':REPO+'/blob/main/PROJECT-STATE.json','research_checkpoint':cp,'public_id':checkpoint_label(cp),'metrics_checkpoint':mcp,'metrics_public_id':checkpoint_label(mcp),'regenerated':n,'retained':remaining,'total':total,'qualification_gates':gates,'synchronized_at':stamp,'report':report,'build_fingerprint':digest,'source_commit':gh['sha'],'github':gh},indent=2)+'\n')
     (stage/'search-index.json').write_text(json.dumps([{'url':'/'+(s+'/' if s else ''),'title':t,'description':desc,'text':plain(b)[:35000]} for s,(t,desc,b) in custom.items()],ensure_ascii=False))
-    (stage/'sitemap.xml').write_text('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+''.join(f'<url><loc>{BASE}/{s+"/" if s else ""}</loc></url>' for s in custom)+'</urlset>')
+    sitemap_for(stage)
     previous_feed=OUT/'current'/'feed-history.json'
     entries=json.loads(previous_feed.read_text()) if previous_feed.exists() else []
     if not entries or entries[0]['cp']!=cp:
