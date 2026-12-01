@@ -42,6 +42,10 @@ RSS and Atom preserve up to 30 observed public checkpoint entries. The feed uses
 
 Website corrections and accessibility improvements belong here. Kernel development, hardware tests and technical qualification belong in the main [XNULINUX repository](https://github.com/mikorist/xnulinux-x86_64). Do not represent a scoped test as complete platform support or imply affiliation with Apple. Preserve upstream attribution and distinguish research goals from demonstrated results.
 
+## Editorial voice
+
+Write like a Unix hacker explaining the work to another curious human. Use plain American technical English, direct verbs, actual reasons and restrained dry humor. Keep the distinction between goals and demonstrated results. The monograph is the engineering story; the reports are the evidence. No invented anecdotes, slogans in place of evidence, corporate copy or imitation of a named writer.
+
 ## Attribution
 
 XNULINUX x86_64 is derived from [AFK-surf/xnulinux](https://github.com/AFK-surf/xnulinux). The project mascot is copied from the x86_64 project's public source tree. XNU, Darwin, Intel and AMD references identify their respective technologies and owners. The project is independent and not affiliated with Apple Inc.
