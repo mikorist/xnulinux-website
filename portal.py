@@ -1,5 +1,6 @@
 """Read public GitHub data and render a conservative Markdown subset."""
 import hashlib, html, json, posixpath, re, urllib.parse, urllib.request
+from html.parser import HTMLParser
 REPO="https://github.com/mikorist/xnulinux-x86_64"
 API="https://api.github.com/repos/mikorist/xnulinux-x86_64/"
 RAW="https://raw.githubusercontent.com/mikorist/xnulinux-x86_64/"
@@ -81,8 +82,34 @@ def inline(text,sha,lookup,current):
     for m in INLINE.finditer(text):
         out.extend([esc(text[start:m.start()]),token(m)]);start=m.end()
     out.append(esc(text[start:]));return "".join(out)
+# Only these reviewed presentation blocks are translated; never trust raw HTML.
+DONATION_SUPPORT = '<p align="center"> <sub>Support the maintainer via the existing <a href="https://diyaudio.rs/">diyAudio.rs</a> donation button. Thank you!</sub> </p>'
+DONATION_PAYPAL = '<p align="center"> <a href="https://www.paypal.com/cgi-bin/webscr?cmd=_s-xclick&amp;hosted_button_id=AEXH39XRNHZQ2&amp;currency_code=EUR"><img src="https://img.shields.io/badge/PayPal-donate-0070BA?logo=paypal&amp;logoColor=white" alt="Donate via PayPal"></a> </p>'
+DONATION_RENDERED = {
+    DONATION_SUPPORT: '<p class="fine">Support the maintainer via the existing <a href="https://diyaudio.rs/">diyAudio.rs</a> donation button. Thank you!</p>',
+    DONATION_PAYPAL: '<p><a href="https://www.paypal.com/cgi-bin/webscr?cmd=_s-xclick&amp;hosted_button_id=AEXH39XRNHZQ2&amp;currency_code=EUR">Donate via PayPal</a></p>',
+}
+class VisibleMarkupCheck(HTMLParser):
+    """Catch unhandled markup in prose without rejecting displayed code."""
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.code_depth=0
+        self.matches=[]
+    def handle_starttag(self,tag,attrs):
+        if tag in ("code","pre"):self.code_depth+=1
+    def handle_endtag(self,tag):
+        if tag in ("code","pre"):self.code_depth=max(0,self.code_depth-1)
+    def handle_data(self,data):
+        if not self.code_depth and re.search(r'<(?:/?[A-Za-z][\w:-]*(?:\s[^<>]*?)?\s*/?>|!--)',data):
+            self.matches.append(data[:160])
+def check_visible_markup(body,current):
+    audit=VisibleMarkupCheck()
+    audit.feed(body)
+    if audit.matches:
+        raise ValueError("Unhandled presentation markup in "+current+": "+repr(audit.matches[0]))
+
 def markdown(text,sha,lookup,current):
-    """Render common Markdown; raw HTML is escaped, not executed."""
+    """Render common Markdown and reviewed presentation blocks; other HTML stays escaped."""
     lines=text.splitlines();out=[];toc=[];used={};i=0;paragraph=[]
     def fmt(s):return inline(s,sha,lookup,current)
     def flush():
@@ -94,6 +121,24 @@ def markdown(text,sha,lookup,current):
             flush();fence=s[:3];code=[];i+=1
             while i<len(lines) and not lines[i].strip().startswith(fence):code.append(lines[i]);i+=1
             out.append("<pre><code>"+esc("\n".join(code))+"</code></pre>");i+=1;continue
+        # Exact three-line donation blocks become controlled links, not external badge requests.
+        if s=='<p align="center">' and i+2<len(lines):
+            block=" ".join(x.strip() for x in lines[i:i+3])
+            if block in DONATION_RENDERED:
+                flush();out.append(DONATION_RENDERED[block]);i+=3;continue
+        # The two reviewed diagram disclosures contain a single fenced Mermaid source block.
+        if s=="<details>" and i+1<len(lines) and lines[i+1].strip()=="<summary>Expand diagram</summary>":
+            j=i+2
+            while j<len(lines) and not lines[j].strip():j+=1
+            if j<len(lines) and lines[j].strip()==chr(96)*3+"mermaid":
+                k=j+1
+                while k<len(lines) and lines[k].strip()!=chr(96)*3:k+=1
+                end=k+1
+                while end<len(lines) and not lines[end].strip():end+=1
+                if k<len(lines) and end<len(lines) and lines[end].strip()=="</details>":
+                    flush()
+                    out.append('<details><summary>Expand diagram source</summary><p class="fine">Mermaid source; see the original on GitHub for the rendered diagram.</p><pre><code>'+esc("\n".join(lines[j+1:k]))+'</code></pre></details>')
+                    i=end+1;continue
         m=re.match(r"^(#{1,6})\s+(.+)$",s)
         if m:
             flush();name=m[2].rstrip("# ").strip();slug=re.sub(r"[^\w -]","",name.lower()).replace(" ","-") or "section"
@@ -128,6 +173,7 @@ def documents(catalog,sha):
     for slug,title,path in catalog:
         raw,_=request(RAW+sha+"/"+urllib.parse.quote(path,safe="/"))
         body,toc=markdown(raw.decode("utf-8"),sha,lookup,path)
+        check_visible_markup(body,path)
         nav='<details class="doc-toc"><summary>On this page</summary><ul>'+''.join(f'<li><a href="#{esc(a)}">{esc(t)}</a></li>' for a,t in toc[:30])+'</ul></details>' if toc else ""
         docs["docs/read/"+slug]=(title,"Public source document: "+path,f'<p class="doc-back"><a href="/docs/">← Documentation</a> · <a href="{esc(source_url(sha,path))}">Original on GitHub ↗</a></p><p class="kicker">PUBLIC DOCUMENT / {esc(sha[:8])}</p><h1>{esc(title)}</h1><p class="fine">Mirrored from the pinned public commit. GitHub-specific Markdown and complex layouts may render differently; the original is authoritative.</p>{nav}<div class="doc-body">{body}</div>')
     return docs,lookup
