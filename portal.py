@@ -110,7 +110,7 @@ def check_visible_markup(body,current):
 
 def markdown(text,sha,lookup,current):
     """Render common Markdown and reviewed presentation blocks; other HTML stays escaped."""
-    lines=text.splitlines();out=[];toc=[];used={};i=0;paragraph=[]
+    lines=text.splitlines();out=[];toc=[];used={};ids=set();i=0;paragraph=[]
     def fmt(s):return inline(s,sha,lookup,current)
     def flush():
         if paragraph:out.append("<p>"+fmt(" ".join(paragraph))+"</p>");paragraph.clear()
@@ -121,6 +121,12 @@ def markdown(text,sha,lookup,current):
             flush();fence=s[:3];code=[];i+=1
             while i<len(lines) and not lines[i].strip().startswith(fence):code.append(lines[i]);i+=1
             out.append("<pre><code>"+esc("\n".join(code))+"</code></pre>");i+=1;continue
+        # Historical aliases are inert anchors, never arbitrary HTML.
+        alias=re.fullmatch(r'<a id="([a-z0-9][a-z0-9-]{0,127})"></a>',s)
+        if alias:
+            flush();anchor=alias[1]
+            if anchor in ids:raise ValueError("duplicate document anchor: "+anchor)
+            ids.add(anchor);out.append('<a id="'+esc(anchor)+'"></a>');i+=1;continue
         # Exact three-line donation blocks become controlled links, not external badge requests.
         if s=='<p align="center">' and i+2<len(lines):
             block=" ".join(x.strip() for x in lines[i:i+3])
@@ -142,7 +148,10 @@ def markdown(text,sha,lookup,current):
         m=re.match(r"^(#{1,6})\s+(.+)$",s)
         if m:
             flush();name=m[2].rstrip("# ").strip();slug=re.sub(r"[^\w -]","",name.lower()).replace(" ","-") or "section"
-            n=used.get(slug,0);used[slug]=n+1;anchor=slug+("-"+str(n) if n else "")
+            n=used.get(slug,0);anchor=slug+("-"+str(n) if n else "")
+            while anchor in ids:
+                n+=1;anchor=slug+"-"+str(n)
+            used[slug]=n+1;ids.add(anchor)
             level=min(6,max(2,len(m[1])))
             out.append(f'<h{level} id="{esc(anchor)}">{fmt(name)}</h{level}>')
             if level==2 or (level==3 and len(toc)<12):toc.append((anchor,name))

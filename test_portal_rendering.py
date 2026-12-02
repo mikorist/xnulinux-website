@@ -34,6 +34,23 @@ class RenderingTests(unittest.TestCase):
         self.assertNotIn('<div class="unknown">',body)
         with self.assertRaises(ValueError):check_visible_markup(body,"fixture")
 
+    def test_historical_anchor(self):
+        body=self.render('<a id="research-update-dp117-to-dp136"></a>\n\n## Research update: DP177 to DP196')
+        check_visible_markup(body,"fixture")
+        self.assertIn('<a id="research-update-dp117-to-dp136"></a>',body)
+        self.assertIn('id="research-update-dp177-to-dp196"',body)
+
+    def test_anchor_attributes_rejected(self):
+        for markup in ('<a id="ok" onclick="alert(1)"></a>','<a id="bad space"></a>','<a href="https://example.com"></a>','<a id="ok">text</a>'):
+            body=self.render(markup)
+            with self.assertRaises(ValueError):check_visible_markup(body,"fixture")
+
+    def test_anchor_heading_collision(self):
+        body=self.render('<a id="example"></a>\n\n## Example')
+        self.assertEqual(body.count('id="example"'),1)
+        self.assertIn('id="example-1"',body)
+        with self.assertRaises(ValueError):self.render('<a id="example"></a>\n<a id="example"></a>')
+
     def test_unbalanced_disclosure_rejected(self):
         body=self.render("<details>\n<summary>Expand diagram</summary>\n")
         with self.assertRaises(ValueError):check_visible_markup(body,"fixture")
