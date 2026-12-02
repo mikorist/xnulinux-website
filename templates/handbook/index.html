@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>AI Kernel Engineering Handbook | XNULINUX x86_64</title></head>
+<body><main><h1>AI Kernel Engineering Handbook</h1>
+<p class="lead">A practical introduction to developing a kernel with AI, one question, experiment, and piece of evidence at a time.</p>
+<section class="section" id="why">
+<h2>Why this matters, even if the kernel never ships</h2>
+<p>A working kernel would be a good outcome. It is not the only useful outcome. Every documented experiment, failed approach, corrected assumption, and reproducible result can teach the next person something. Even if XNULINUX never reaches all its goals, the engineering record can outlive the project.</p>
+<p>We want to share more than source code: the engineering knowledge, the method of working, and the reasoning behind decisions. AI-assisted systems engineering is not something we are waiting for. We are already doing it. We believe it will become an ordinary part of engineering. The important question is how to do it well.</p>
+<p>AI is a collaborator, not a substitute for judgment. A confident answer is not an observation. A successful compile is not a boot. A boot is not a desktop.</p>
+</section>
+<section class="section" id="contents">
+<h2>Read the handbook</h2>
+<ol><li><a href="#setup">Prepare your workspace</a></li><li><a href="#connect">Connect an agent</a></li><li><a href="#initialize">Give the agent its first instructions</a></li><li><a href="#exercise">Run your first real exercise</a></li><li><a href="#method">Learn the engineering method</a></li><li><a href="#review">Use more than one agent when it helps</a></li><li><a href="#handoff">Leave a result somebody else can use</a></li><li><a href="#reading">Read the sources</a></li></ol>
+</section>
+<section class="section" id="setup">
+<h2>1. Prepare your workspace</h2>
+<p>Use a Linux development machine you control, Git, Python 3, and an AI client with authorized access to the checkout. You do not need root access or an Apple system image for the first exercise.</p>
+<pre><code>mkdir -p "$HOME/src"
+cd "$HOME/src"
+git clone https://github.com/mikorist/xnulinux-x86_64.git
+cd xnulinux-x86_64
+git rev-parse HEAD
+git status --short</code></pre>
+<p>Read the public project state and <a href="/docs/read/qualification/">qualification matrix</a> at the actual revision. For real kernel builds, use the documented recipe and its exact dependency pins, not a build command invented by an agent. Start with <a href="/docs/read/getting-started/">getting started</a>.</p>
+</section>
+<section class="section" id="connect">
+<h2>2. Connect an agent</h2>
+<p>A local terminal agent can work directly in an authorized checkout. An agent in a separate client may need a trusted MCP (Model Context Protocol) provider. Follow your client's supported connection procedure and restrict the provider to the intended workspace. Start with read-only access. Do not give an AI unrestricted access to your machine or paste credentials into the conversation.</p>
+<p>Our workflow uses OpenAI ChatGPT (the maintainer's preferred setup is called Astra) for central development, and Grok Heavy for optional independent review. The specific underlying model identifiers should be recorded when verified. Other suitable agents can use the same method.</p>
+<p>For connection setup, consult the <a href="https://modelcontextprotocol.io/">MCP documentation</a> and, if using ChatGPT, its <a href="https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt">custom MCP connection guide</a>. Availability and authentication depend on the client and account. A GitHub connection is not a Linux terminal. Our private tool servers are not required for this introductory exercise.</p>
+<h3>First prompt: check access</h3>
+<pre><code>You are an XNULINUX workspace assistant.
+Use only my authorized project checkout.
+List the tools you actually have.
+Read README.md and PROJECT-STATE.json.
+Report the Git revision and any missing access.
+Do not edit files or start development jobs.</code></pre>
+<p>Verify the agent's response against your terminal. A claim of access is not proof that a tool call succeeded.</p>
+</section>
+<section class="section" id="initialize">
+<h2>3. Initialize the development agent</h2>
+<pre><code>Read the current public project state, the AI methodology,
+the qualification matrix and relevant original evidence.
+Identify the actual revision and next eligible task.
+Explain what is known, what is inferred and what is missing.
+Do not change anything until I authorize a specific task.</code></pre>
+<p>When the full WORKING_FOLDER is available in your checkout, start with its AGENTS.md and project-context directory. These provide the detailed prompts, project reasoning principles, and working procedures. The website introduction is deliberately usable without a private lab or an unpublished document.</p>
+</section>
+<section class="section" id="exercise">
+<h2>4. Run your first real exercise</h2>
+<p>Start with the public replay verifier, a Python standard-library test suite for synthetic evidence handling. It is not a kernel boot test. It checks the verifier's handling of manifests, serial markers, and invalid inputs. Review the <a href="/docs/read/tests/">public tests</a> first.</p>
+<p>From the repository root, as an ordinary user, after inspecting the exact test files and their README:</p>
+<pre><code>cd tests/hosted/monterey/replay-verifier
+python3 -B -m unittest -v test_replay_verify.py</code></pre>
+<h3>Ask the agent to explain the result</h3>
+<pre><code>Inspect the documented test and its actual source.
+Explain its acceptance conditions and expected scope.
+Run only this reviewed userspace test if authorized.
+Record the exact command, exit status and observed output.
+Explain what passed and what this test cannot establish.
+If a test fails, distinguish a verifier error from a kernel error.</code></pre>
+<p>A passing test establishes only the documented synthetic verification behavior. No kernel source, guest image, driver installation, or physical XNU boot is required. Do not turn the result into a claim about XNU runtime qualification. See the test's README at your checked-out revision.</p>
+</section>
+<section class="section" id="method">
+<h2>5. Learn the engineering method</h2>
+<p>Understand first, answer second. Find the mechanism rather than the symptom. Separate facts, assumptions, and unknowns. When two explanations fit the evidence, look for an observation that distinguishes them. Do not rewrite what already works merely to make it look nicer.</p>
+<h3>Adaptive Engineering Mode</h3>
+<p><strong>Scale effort with uncertainty, complexity, and consequence.</strong> Use the minimum sufficient context, computation, and verification. Read more source and investigate more deeply when uncertainty warrants it; group routine work when the mechanism is known. Never weaken the required proof to save time.</p>
+<p>For a kernel task, identify the actual prerequisite, exact source revision, expected technical result, and applicable acceptance conditions. Use an isolated candidate and a reviewed recipe. Keep raw evidence, failure observations, and hashes locally. An emulator observation, hosted execution, and physical qualification are different evidence classes.</p>
+</section>
+<section class="section" id="review">
+<h2>6. Use more than one agent when it helps</h2>
+<p>Keep one central integrator. Assign helpers separate worktrees, exclusive output locations, and bounded tasks. A second machine is a compute environment, not a second owner of the project state.</p>
+<p>Use an independent read-only reviewer when a difficult question, contradictory evidence, repeated failure, or significant consequence calls for it. In our workflow the maintainer may use Grok Heavy. Do not send private archives or credentials to another model.</p>
+<pre><code>Review this claim against the exact source and evidence.
+Find competing explanations and missing acceptance checks.
+Separate observations from inference.
+Do not modify the workspace or launch development jobs.
+Return the evidence for your conclusion and its limitations.</code></pre>
+<p>The integrator checks the review. Two AI models agreeing is not two independent hardware tests.</p>
+</section>
+<section class="section" id="handoff">
+<h2>7. Leave a result somebody else can use</h2>
+<p>Record the task, exact source revision, candidate, environment, commands, input and output identities, observed results, limitations, and next safe action. Preserve relevant failures as well as successes. A new agent should be able to resume from verified state, not from an entire chat transcript.</p>
+<p>One significant technical result is one checkpoint. A narrower result does not close a larger unresolved qualification requirement. The human maintainer reviews changes and controls publication. No automatic push, invented PASS, or disclosure of private data.</p>
+<p>For a contribution, review the actual Git diff and the <a href="/docs/read/publication/">publication workflow</a>. The complete project record is in the <a href="/research/">research section</a>.</p>
+</section>
+<section class="section" id="reading">
+<h2>8. Read the sources</h2>
+<p>Start with the original implementation and applicable specifications. For wider context, read <a href="https://www.gnu.org/philosophy/">GNU philosophy</a>, <a href="https://www.catb.org/~esr/writings/">Eric Raymond's Unix writings</a>, <a href="https://cm-bell-labs.github.io/who/dmr/index.html">Dennis Ritchie's papers</a>, and <a href="https://pdos.csail.mit.edu/6.828/2018/xv6/">MIT's x86 xv6 material</a>. Use references for their ideas and exact technical scope, not as a substitute for the pinned source. Obtain books lawfully; no private book copies are distributed here.</p>
+<p>The <a href="https://github.com/mikorist/xnulinux-x86_64">engineering repository</a> is the place for current sources, reproducible recipes, prompts and contributions as they are reviewed and published. The <a href="/docs/read/monograph/">monograph</a> tells the longer engineering story.</p>
+<p><strong>Adapt XNU to the PC, not the PC to the Mac.</strong></p>
+<p>Open-source software. Open engineering knowledge. Human judgment, artificial intelligence, real engineering.</p>
+</section></main></body></html>

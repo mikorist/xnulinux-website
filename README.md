@@ -38,6 +38,10 @@ The production site checks the public manifest, pinned main commit and public Gi
 
 RSS and Atom preserve up to 30 observed public checkpoint entries. The feed uses the public commit timestamp, not an invented test or release date. Star, fork, commit and contributor figures come from the public GitHub API and may lag. No package is published by this website generator. Private deployment configuration, credentials, TLS keys and unpublished research are not included.
 
+## AI Kernel Engineering Handbook
+
+The website contains a self-contained introductory handbook at /handbook/. The complete engineering recipes and agent prompts belong in the kernel repository WORKING_FOLDER when reviewed and published. Keep the website introduction useful on its own and consistent with the current public qualification.
+
 ## Contributing
 
 Website corrections and accessibility improvements belong here. Kernel development, hardware tests and technical qualification belong in the main [XNULINUX repository](https://github.com/mikorist/xnulinux-x86_64). Do not represent a scoped test as complete platform support or imply affiliation with Apple. Preserve upstream attribution and distinguish research goals from demonstrated results.
