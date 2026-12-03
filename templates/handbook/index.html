@@ -70,6 +70,8 @@ If a test fails, distinguish a verifier error from a kernel error.</code></pre>
 <h3>Worked example: account for the pages</h3>
 <p>In <a href="https://github.com/mikorist/xnulinux-x86_64/blob/8471d64792357717caabed476d1859c2370fd39e/research/2026-12/updates-1216-1235/README.md">DP236</a>, the PV allocation requested 1,068 pages, but the wired-page counter increased by more. The first equality assumption failed. The original page-table objects and local free list explained the difference. At the matched return, the accounting was 1,068 PV pages + 5 table pages + 463 local free pages = 1,536 pages removed from the global free pool.</p>
 <p>Try a small synthetic checker for that accounting equation. Make it reject one missing page, a wrong owner count, and a false local-list count. Then consider what actual observations would be necessary to establish those counts. This is a lesson in evidence, not a kernel replay or a universal allocator invariant. It does not establish physical AMD or hosted qualification.</p>
+<h3>Worked example: when the observer is wrong</h3>
+<p>DP253 observed a legal free into a local magazine with normal caching disabled. The backing bitmap still marked the element allocated. A later pop reused the same object. Model the exact push, swap and pop, reject any unexplained byte or owner change, and keep the failed assumption in the record. See the <a href="https://github.com/mikorist/xnulinux-x86_64/blob/main/research/2026-12/updates-1236-1255/README.md">DP237-DP256 research report</a>. This exercise does not qualify every allocator path.</p>
 </section>
 <section class="section" id="review">
 <h2>6. Use more than one agent when it helps</h2>
@@ -92,6 +94,7 @@ Return the evidence for your conclusion and its limitations.</code></pre>
 <h2>8. Read the sources</h2>
 <p>Start with the original implementation and applicable specifications. For wider context, read <a href="https://www.gnu.org/philosophy/">GNU philosophy</a>, <a href="https://www.catb.org/~esr/writings/">Eric Raymond's Unix writings</a>, <a href="https://cm-bell-labs.github.io/who/dmr/index.html">Dennis Ritchie's papers</a>, and <a href="https://pdos.csail.mit.edu/6.828/2018/xv6/">MIT's x86 xv6 material</a>. Use references for their ideas and exact technical scope, not as a substitute for the pinned source. Obtain books lawfully; no private book copies are distributed here.</p>
 <p>The <a href="https://github.com/mikorist/xnulinux-x86_64">engineering repository</a> is the place for current sources, reproducible recipes, prompts and contributions as they are reviewed and published. The <a href="/docs/read/monograph/">monograph</a> tells the longer engineering story.</p>
+<p>Further reading: <a href="https://medium.com/@mikorist/xnulinux-two-kernels-and-an-ordinary-pc-03edbc095af9">Mikorist, XNULINUX: Two Kernels and an Ordinary PC</a> (December 3, 2026). An authored overview, not independent qualification evidence.</p>
 <p><strong>Adapt XNU to the PC, not the PC to the Mac.</strong></p>
 <p>Open-source software. Open engineering knowledge. Human judgment, artificial intelligence, real engineering.</p>
 </section></main></body></html>
