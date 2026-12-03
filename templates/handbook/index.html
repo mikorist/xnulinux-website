@@ -67,6 +67,9 @@ If a test fails, distinguish a verifier error from a kernel error.</code></pre>
 <h3>Adaptive Engineering Mode</h3>
 <p><strong>Scale effort with uncertainty, complexity, and consequence.</strong> Use the minimum sufficient context, computation, and verification. Read more source and investigate more deeply when uncertainty warrants it; group routine work when the mechanism is known. Never weaken the required proof to save time.</p>
 <p>For a kernel task, identify the actual prerequisite, exact source revision, expected technical result, and applicable acceptance conditions. Use an isolated candidate and a reviewed recipe. Keep raw evidence, failure observations, and hashes locally. An emulator observation, hosted execution, and physical qualification are different evidence classes.</p>
+<h3>Worked example: account for the pages</h3>
+<p>In <a href="https://github.com/mikorist/xnulinux-x86_64/blob/8471d64792357717caabed476d1859c2370fd39e/research/2026-12/updates-1216-1235/README.md">DP236</a>, the PV allocation requested 1,068 pages, but the wired-page counter increased by more. The first equality assumption failed. The original page-table objects and local free list explained the difference. At the matched return, the accounting was 1,068 PV pages + 5 table pages + 463 local free pages = 1,536 pages removed from the global free pool.</p>
+<p>Try a small synthetic checker for that accounting equation. Make it reject one missing page, a wrong owner count, and a false local-list count. Then consider what actual observations would be necessary to establish those counts. This is a lesson in evidence, not a kernel replay or a universal allocator invariant. It does not establish physical AMD or hosted qualification.</p>
 </section>
 <section class="section" id="review">
 <h2>6. Use more than one agent when it helps</h2>
