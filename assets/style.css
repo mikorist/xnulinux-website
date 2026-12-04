@@ -77,3 +77,6 @@ pre{max-width:100%;min-width:0;overflow-x:auto;overscroll-behavior-inline:contai
 @media print{.analytics-notice{display:none!important}}
 
 .performance-figure{margin:1.25rem 0}.performance-figure img{display:block;width:100%;height:auto;max-width:100%;border-radius:12px}.performance-figure figcaption{font-size:.9rem;color:var(--muted);margin-top:.5rem}
+
+/* Explicit placeholder contrast in both color schemes. */
+.search input::placeholder{color:var(--muted);opacity:1}
