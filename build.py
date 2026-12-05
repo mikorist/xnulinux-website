@@ -246,7 +246,7 @@ for item in interim.get('screenshots',[]):
     boot_assets[name]=raw
     boot_figures.append(f'<figure class="performance-figure"><a href="/media/boot/{e(name)}"><img src="/media/boot/{e(name)}" alt="{e(caption)}" loading="lazy"></a><figcaption>{e(caption)}. Original console capture.</figcaption></figure>')
 if boot_figures:
-    panel='<section class="section"><h2>One kernel, two development hosts</h2><p>Owned PID 1 under QEMU TCG, not bare-metal or original launchd. See the pinned report for scope and hashes.</p>'+''.join(boot_figures)+'</section>'
+    panel='<section class="section"><h2>One kernel, two development hosts</h2><p>Owned PID 1 under QEMU TCG, not bare-metal or original launchd. See the pinned report for scope and hashes.</p>'+boot_figures[0]+'<p>The console does not identify the CPU vendor. One representative capture is shown; the original captures and recorded Intel/AMD configurations remain in the <a href="'+e(REPO+'/blob/'+gh['sha']+'/'+d.get('desktop_progress',{}).get('index',report))+'">boot evidence report</a>.</p></section>'
     for slug in ('hardware','research','docs/read/latest'):
         if slug in custom:
             title,description,body=custom[slug];custom[slug]=(title,description,body+panel)
