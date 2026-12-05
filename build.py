@@ -269,6 +269,8 @@ if fusion_description:
         panel='<section class="section"><h2>XNU Fusion</h2><p><strong>Two kernels. One system.</strong></p><p>'+e(fusion_description)+'</p><p>'+link(report,'Read the development report')+'</p></section>'
         if slug=='credits': panel+='<p>Project and integration: XNULINUX / Mikorist. Linux platform: Liquorix / damentz (Steven Barrett) and Linux contributors. FKI and hosted reference: AFK-surf. Darwin kernel: Apple XNU and its contributors. Preserve original component names, notices and licenses; attribution is not endorsement. Product name clearance and distribution rights remain open.</p>'
         custom[slug]=(title,description,body+panel)
+title,description,body=custom['handbook']
+custom['handbook']=(title,description,body+'<section class="section"><h2>Exercise: an allocation passes, a pin times out</h2><p>Keep the initial failure. Add markers immediately before and after the allocator, shared VMA access and long-term pin. Run a bounded instrumented guest and preserve both serial logs and exit receipts. A missing return marker localizes a call boundary, not the underlying cause. A forced stop does not demonstrate clean teardown. Never weaken Linux memory protections to turn a timeout into a pass.</p><p>'+link(report,'DP361 results 11-20')+'</p></section>')
 asset_version=hashlib.sha256((SRC/'assets'/'style.css').read_bytes()+(SRC/'assets'/'site.js').read_bytes()).hexdigest()[:12]
 
 # Search metadata is separate from visible page/navigation labels.
