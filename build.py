@@ -234,6 +234,22 @@ custom['licensing']=(t,desc,b+f'<div class="panel next-step"><span class="kicker
 for slug in ("", "docs", "build"):
     title,description,body=custom[slug]
     custom[slug]=(title,description,body+'<section class="section"><h2>AI Kernel Engineering Handbook</h2><p>Learn to connect an agent, inspect evidence, run a first reviewed test and preserve a reproducible result. The method is worth sharing even if the kernel never reaches every goal.</p><a class="button secondary" href="/handbook/">Read the practical handbook</a></section>')
+boot_assets={}
+boot_figures=[]
+for item in interim.get('screenshots',[]):
+    path=item['file']; expected=item['sha256']; caption=item['caption']
+    if not re.fullmatch(r'research/[A-Za-z0-9_./-]+\.png',path) or '..' in path.split('/') or not re.fullmatch(r'[a-f0-9]{64}',expected): raise ValueError('invalid boot screenshot identity')
+    name=P.Path(path).name
+    if name in boot_assets: raise ValueError('duplicate boot screenshot')
+    raw,_=request(PUBLIC_RAW+gh['sha']+'/'+path,limit=512000)
+    if hashlib.sha256(raw).hexdigest()!=expected or not raw.startswith(b'\x89PNG\r\n\x1a\n'): raise ValueError('boot screenshot mismatch')
+    boot_assets[name]=raw
+    boot_figures.append(f'<figure class="performance-figure"><a href="/media/boot/{e(name)}"><img src="/media/boot/{e(name)}" alt="{e(caption)}" loading="lazy"></a><figcaption>{e(caption)}. Original console capture.</figcaption></figure>')
+if boot_figures:
+    panel='<section class="section"><h2>One kernel, two development hosts</h2><p>Owned PID 1 under QEMU TCG, not bare-metal or original launchd. See the pinned report for scope and hashes.</p>'+''.join(boot_figures)+'</section>'
+    for slug in ('hardware','research','docs/read/latest'):
+        if slug in custom:
+            title,description,body=custom[slug];custom[slug]=(title,description,body+panel)
 if d.get('desktop_progress'):
     for slug in ('architecture','hardware','research','devlog','docs','handbook','about','build','faq','press','downloads','changelog'):
         title,description,body=custom[slug]
@@ -436,6 +452,9 @@ try:
     for asset in ['style.css','site.js']:
         shutil.copyfile(SRC/'assets'/asset,stage/asset)
     (stage/'media').mkdir()
+    if boot_assets:
+        target=stage/'media'/'boot';target.mkdir()
+        for name,raw in boot_assets.items():(target/name).write_bytes(raw)
     if benchmark_assets:
         target=stage/'media'/'performance'
         target.mkdir()
