@@ -1,17 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 480" role="img" aria-labelledby="title desc">
-<title id="title">XNULINUX parallel boot research</title><desc id="desc">Shared XNU source base with two planned boot paths, each qualified separately on Intel and AMD PCs: GRUB, Linux, FKI and XNU; or GRUB, standalone XNU and Darwin. Neither is qualified end to end.</desc>
-<rect width="720" height="480" rx="16" fill="#0a1118"/>
-<g font-family="system-ui,sans-serif" text-anchor="middle">
-<rect x="170" y="20" width="380" height="52" rx="8" fill="#3478b9"/><text x="360" y="53" font-size="24" font-weight="bold" fill="white">Shared XNU source base</text>
-<path d="M360 72V90H180V108M360 90H540V108" stroke="#91a8bf" stroke-width="2" fill="none"/>
-<rect x="20" y="108" width="320" height="48" rx="8" fill="#176d57"/><rect x="380" y="108" width="320" height="48" rx="8" fill="#28649f"/>
-<g fill="white" font-size="21" font-weight="bold"><text x="180" y="139">Linux-hosted FKI</text><text x="540" y="139">Standalone GRUB</text></g>
-<g fill="#172532" stroke="#4b657f" stroke-width="1.5">
-<rect x="20" y="176" width="320" height="48" rx="8"/><rect x="380" y="176" width="320" height="48" rx="8"/>
-<rect x="20" y="244" width="320" height="48" rx="8"/><rect x="380" y="244" width="320" height="48" rx="8"/>
-<rect x="20" y="312" width="320" height="48" rx="8"/><rect x="380" y="312" width="320" height="48" rx="8"/></g>
-<g stroke="#91a8bf" stroke-width="2" fill="none"><path d="M180 156V176M540 156V176M180 224V244M540 224V244M180 292V312M540 292V312M180 360V382H540V360M360 382V400"/></g>
-<g fill="#e6edf5" font-size="20"><text x="180" y="207">GNU GRUB</text><text x="540" y="207">GNU GRUB</text><text x="180" y="275">Linux kernel</text><text x="540" y="275">XNU kernel</text><text x="180" y="343">FKI + XNU / Darwin</text><text x="540" y="343">Darwin diagnostics</text></g>
-<text x="360" y="424" fill="#e6edf5" font-size="23" font-weight="bold">Physical Intel / AMD PC</text>
-<text x="360" y="451" fill="#aab8c8" font-size="15">Active parallel research · proposed paths · not qualified end to end</text>
-</g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 341" role="img" aria-labelledby="title desc"><title id="title">Development sequence</title><desc id="desc">Intel hosted and AMD hosted share a core; both precede the dedicated GRUB package.</desc><rect width="760" height="341" rx="16" fill="#0a1118"/><g font-family="system-ui,sans-serif" text-anchor="middle">
+<text x="380" y="35" fill="#e6edf5" font-size="25" font-weight="bold">Development sequence</text>
+<rect x="28" y="54" width="704" height="62" rx="9" fill="#176d57" stroke="#456079"/><text x="380" y="80" fill="white" font-size="23" font-weight="bold">1. Intel x86_64 hosted</text><text x="380" y="102" fill="#e0eaf3" font-size="17">AFK-surf FKI + XNU + Darwin desktop</text>
+<path d="M380 116V129m-5 -5 5 5 5 -5" stroke="#a5bfd7" stroke-width="2" fill="none"/>
+<rect x="28" y="132" width="704" height="62" rx="9" fill="#28649f" stroke="#456079"/><text x="380" y="158" fill="white" font-size="23" font-weight="bold">2. AMD x86_64 hosted</text><text x="380" y="180" fill="#e0eaf3" font-size="17">Same core and FKI; eligible work in parallel</text>
+<path d="M380 194V207m-5 -5 5 5 5 -5" stroke="#a5bfd7" stroke-width="2" fill="none"/>
+<rect x="28" y="210" width="704" height="62" rx="9" fill="#29435a" stroke="#456079"/><text x="380" y="236" fill="white" font-size="23" font-weight="bold">3. Dedicated GNU GRUB package</text><text x="380" y="258" fill="#e0eaf3" font-size="17">Both kernels; reuse phases 1 and 2</text>
+<text x="380" y="323" fill="#aab8c8" font-size="16">Proposed architecture and plan; not qualified end to end.</text></g></svg>
