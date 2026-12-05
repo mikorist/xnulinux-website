@@ -1,13 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="560" height="330" viewBox="0 0 560 330" role="img" aria-labelledby="title desc">
-<title id="title">XNULINUX: two kernels</title><desc id="desc">GNU GRUB boots the Linux kernel on either Intel or AMD x86_64 hardware. FKI connects Linux to the separate XNU kernel, which runs Darwin userspace. Proposed product.</desc>
+<title id="title">XNU Fusion: two kernels</title><desc id="desc">GNU GRUB boots the Linux kernel on either Intel or AMD x86_64 hardware. FKI connects Linux to the separate XNU kernel, which runs Darwin userspace. Proposed product.</desc>
 <rect width="560" height="330" rx="12" fill="#0a1118"/>
 <g font-family="system-ui,sans-serif" text-anchor="middle" fill="#e8eef5">
-<text x="280" y="25" font-size="19" font-weight="700">XNULINUX: two kernels</text>
+<text x="280" y="25" font-size="19" font-weight="700">XNU Fusion: two kernels</text>
 <text x="280" y="45" font-size="12" fill="#a8bacb">One system on Intel or AMD x86_64</text>
 <g stroke="#a8bacb" stroke-width="1.5" fill="none"><path d="M280 80V92 M280 136V147 M280 174V185 M280 229V240 M280 266V278"/><path d="M276 88L280 92 284 88 M276 143L280 147 284 143 M276 181L280 185 284 181 M276 236L280 240 284 236 M276 274L280 278 284 274"/></g>
 <rect x="138" y="55" width="284" height="25" rx="5" fill="#263c51"/><text x="280" y="72" font-size="15" font-weight="600">GNU GRUB</text>
-<rect x="64" y="92" width="432" height="44" rx="7" fill="#123b32" stroke="#75e2c8"/><text x="280" y="110" font-size="17" font-weight="700">Kernel 1: Linux</text><text x="280" y="126" font-size="12">PC hardware, drivers and host services</text>
-<rect x="138" y="147" width="284" height="27" rx="5" fill="#263c51"/><text x="280" y="165" font-size="14" font-weight="600">FKI / host interface</text>
+<rect x="64" y="92" width="432" height="44" rx="7" fill="#123b32" stroke="#75e2c8"/><text x="280" y="110" font-size="17" font-weight="700">Kernel 1: Linux (Liquorix)</text><text x="280" y="126" font-size="12">PC hardware, drivers and host services</text>
+<rect x="138" y="147" width="284" height="27" rx="5" fill="#263c51"/><text x="280" y="165" font-size="14" font-weight="600">FKI v5 (built-in target)</text>
 <rect x="64" y="185" width="432" height="44" rx="7" fill="#3a2e20" stroke="#e2bc75"/><text x="280" y="203" font-size="17" font-weight="700">Kernel 2: XNU</text><text x="280" y="219" font-size="12">Mach, BSD and IOKit</text>
 <rect x="138" y="240" width="284" height="26" rx="5" fill="#263c51"/><text x="280" y="258" font-size="14">Darwin userspace</text>
 <rect x="64" y="278" width="432" height="26" rx="5" fill="#263c51"/><text x="280" y="296" font-size="14">Desktop / Headless / Seamless</text>
