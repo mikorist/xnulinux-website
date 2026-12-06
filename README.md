@@ -38,6 +38,12 @@ The production site checks the public manifest, pinned main commit and public Gi
 
 RSS and Atom preserve up to 30 observed public checkpoint entries. The feed uses the public commit timestamp, not an invented test or release date. Star, fork, commit and contributor figures come from the public GitHub API and may lag. No package is published by this website generator. Private deployment configuration, credentials, TLS keys and unpublished research are not included.
 
+## Production updates
+
+The fifteen-minute sync refreshes public kernel data; it does not deploy changed website source. After the owner publishes a reviewed website revision, deploy the complete exact public tree through the existing operator workflow. Retire obsolete generator inputs from the active directory while preserving rollback material. Keep deployment paths and settings in environment variables such as `XNULINUX_OUTPUT`, so the deployed generator matches the reviewed source.
+
+Verify the kernel manifest and its `source_commit`, the deployed website revision or file hashes, and the resulting `build_fingerprint` against the corresponding reviewed inputs. Fingerprints include the manifest, GitHub metadata, website files and analytics setting; compare matching inputs. Run the normal systemd site build and confirm its terminal result. Check the served summary and expected content on the homepage, current report and Handbook. HTTP 200 or a new manifest alone does not prove a complete deployment. Record public source publication and production verification separately.
+
 ## AI Kernel Engineering Handbook
 
 The website contains a self-contained introductory handbook at /handbook/. The complete engineering recipes and agent prompts belong in the kernel repository WORKING_FOLDER when reviewed and published. Keep the website introduction useful on its own and consistent with the current public qualification.
@@ -45,6 +51,8 @@ The website contains a self-contained introductory handbook at /handbook/. The c
 ## Contributing
 
 Website corrections and accessibility improvements belong here. Kernel development, hardware tests and technical qualification belong in the main [XNULINUX repository](https://github.com/mikorist/xnulinux-x86_64). Do not represent a scoped test as complete platform support or imply affiliation with Apple. Preserve upstream attribution and distinguish research goals from demonstrated results.
+
+Agent-created commits use the explicit agent identity in the [project publication policy](https://github.com/mikorist/xnulinux-x86_64/blob/main/WORKING_FOLDER/PUBLICATION.md). Owner review and push remain separate; preserve existing author attribution and published history.
 
 ## Editorial voice
 
