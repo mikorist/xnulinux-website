@@ -26,7 +26,7 @@ git status --short</code></pre>
 <section class="section" id="connect">
 <h2>2. Connect an agent</h2>
 <p>A local terminal agent can work directly in an authorized checkout. An agent in a separate client may need a trusted MCP (Model Context Protocol) provider. Follow your client's supported connection procedure and restrict the provider to the intended workspace. Start with read-only access. Do not give an AI unrestricted access to your machine or paste credentials into the conversation.</p>
-<p>Our workflow uses OpenAI ChatGPT (the maintainer's preferred setup is called Astra) for central development, and Grok Heavy for optional independent review. The specific underlying model identifiers should be recorded when verified. Other suitable agents can use the same method.</p>
+<p>The maintainer uses paid Pro-level services from OpenAI (ChatGPT/GPT), Anthropic (Claude), and xAI (Grok). GPT and Claude contribute to assigned engineering and review; Grok is consulted occasionally for independent comparative analysis. The maintainer controls assignments, builds, integration and publication. Use of these services does not imply sponsorship or endorsement, and the method does not require a particular paid subscription. Record actual model identifiers and roles when verified.</p>
 <p>For connection setup, consult the <a href="https://modelcontextprotocol.io/">MCP documentation</a> and, if using ChatGPT, its <a href="https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt">custom MCP connection guide</a>. Availability and authentication depend on the client and account. A GitHub connection is not a Linux terminal. Our private tool servers are not required for this introductory exercise.</p>
 <h3>First prompt: check access</h3>
 <pre><code>You are an XNULINUX workspace assistant.
@@ -88,7 +88,7 @@ If a test fails, distinguish a verifier error from a kernel error.</code></pre>
 <section class="section" id="review">
 <h2>6. Use more than one agent when it helps</h2>
 <p>Keep one central integrator. Assign helpers separate worktrees, exclusive output locations, and bounded tasks. A second machine is a compute environment, not a second owner of the project state.</p>
-<p>Use an independent read-only reviewer when a difficult question, contradictory evidence, repeated failure, or significant consequence calls for it. In our workflow the maintainer may use Grok Heavy. Do not send private archives or credentials to another model.</p>
+<p>Use an independent read-only reviewer when a difficult question, contradictory evidence, repeated failure, or significant consequence calls for it. In our workflow the maintainer may consult Grok for an occasional comparison, or assign GPT or Claude an independent review. Do not send private archives or credentials to another model.</p>
 <pre><code>Review this claim against the exact source and evidence.
 Find competing explanations and missing acceptance checks.
 Separate observations from inference.
