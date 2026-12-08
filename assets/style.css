@@ -80,3 +80,6 @@ pre{max-width:100%;min-width:0;overflow-x:auto;overscroll-behavior-inline:contai
 
 /* Explicit placeholder contrast in both color schemes. */
 .search input::placeholder{color:var(--muted);opacity:1}
+
+/* Current report and collapsible archive */
+.current-update{margin-bottom:1rem}.activity>.archive-list{margin:.75rem 0;padding-left:1.4rem}.archive-list li{margin:.3rem 0}.activity>summary{cursor:pointer}

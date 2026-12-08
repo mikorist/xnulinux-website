@@ -59,6 +59,31 @@ def doc_catalog(report,refs):
     for slug,title,path in catalog:
         if not isinstance(path,str) or not re.fullmatch(r"(?:docs|research|tests)/[A-Za-z0-9_./-]+\.md",path) or ".." in path.split("/"):raise ValueError("invalid document path")
     return catalog
+
+def research_archive_links(journal, dated_index, index_path, current_report):
+    """Collect only indexed, repository-relative historical report paths.
+
+    The current report is excluded. Labels and paths are returned as data;
+    the site builder escapes them and links to the same pinned public commit.
+    """
+    chronological={}
+    for m in re.finditer(r'\]\((20\d{2}-\d{2}/updates-(\d+)-(\d+)/README\.md)\)',journal):
+        lo,hi=int(m[2]),int(m[3])
+        if 1<=lo<=hi<=1998:
+            chronological[m[1]]=(lo,hi)
+    result=[]
+    if isinstance(index_path,str) and re.fullmatch(r'research/20\d{2}-\d{2}/dp\d{3}-interim/README\.md',index_path):
+        base=posixpath.dirname(index_path)
+        seen=set()
+        for m in re.finditer(r'^- \[([^\]\r\n]+)\]\((reports/20\d{2}-\d{2}-\d{2}-[a-z0-9-]+\.md)\)\.?$',dated_index,re.M):
+            path=base+'/'+m[2]
+            if path!=current_report and path not in seen:
+                seen.add(path);result.append((path,m[1]))
+        result.reverse()
+    for path,(lo,hi) in sorted(chronological.items(),key=lambda item:item[1],reverse=True):
+        result.append(('research/'+path,checkpoint_label(lo)+' to '+checkpoint_label(hi)))
+    return result
+
 def source_url(sha,path):return REPO+"/blob/"+sha+"/"+urllib.parse.quote(path,safe="/")
 def doc_link(path,sha,lookup,current):
     url=urllib.parse.urlsplit(path)

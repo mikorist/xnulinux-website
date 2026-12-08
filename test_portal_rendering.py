@@ -1,6 +1,6 @@
 import unittest
 from html.parser import HTMLParser
-from portal import markdown, check_visible_markup, DONATION_SUPPORT, DONATION_PAYPAL
+from portal import markdown, check_visible_markup, DONATION_SUPPORT, DONATION_PAYPAL, research_archive_links
 
 class RenderingTests(unittest.TestCase):
     def render(self, text):
@@ -54,6 +54,20 @@ class RenderingTests(unittest.TestCase):
     def test_unbalanced_disclosure_rejected(self):
         body=self.render("<details>\n<summary>Expand diagram</summary>\n")
         with self.assertRaises(ValueError):check_visible_markup(body,"fixture")
+
+
+    def test_research_archive_excludes_current_and_deduplicates(self):
+        journal="[older](2026-11/updates-1016-1035/README.md) [same](2026-11/updates-1016-1035/README.md) [CP](2026-11/updates-976-995/README.md) [bad](https://example.test/updates-1036-1055/README.md)"
+        index="research/2026-12/dp361-interim/README.md"
+        dated="- [Old report](reports/2026-12-06-old.md).\n- [Old again](reports/2026-12-06-old.md).\n- [Current](reports/2026-12-08-current.md).\n- [Bad path](reports/../outside.md)."
+        current="research/2026-12/dp361-interim/reports/2026-12-08-current.md"
+        self.assertEqual(research_archive_links(journal,dated,index,current),[
+            ("research/2026-12/dp361-interim/reports/2026-12-06-old.md","Old report"),
+            ("research/2026-11/updates-1016-1035/README.md","DP017 to DP036"),
+            ("research/2026-11/updates-976-995/README.md","CP976 to CP995")])
+
+    def test_research_archive_invalid_index(self):
+        self.assertEqual(research_archive_links("","- [Report](reports/2026-12-06-old.md).","../private/README.md",""),[])
 
 if __name__=="__main__":unittest.main()
 
