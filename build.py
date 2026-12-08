@@ -290,7 +290,10 @@ custom['handbook']=(title,description,body+'<section class="section"><h2>Exercis
 
 
 title,description,body=custom['handbook']
-custom['handbook']=(title,description,body+'<section class="section"><h2>Exercise: an unwind row is not an entry permit</h2><p>Pin actual linked instructions, verify reconstructed bytes and external branch destinations. Keep undefined ORC gaps and check callback ownership separately. A userspace sort is not kernel startup. </p><p>'+link(report,'DP361 results 71-80')+'</p></section>')
+custom['handbook']=(title,description,body+'<section class="section"><h2>Exercise: an unwind row is not an entry permit</h2><p>Pin actual linked instructions, verify reconstructed bytes and external branch destinations. Keep undefined ORC gaps and check callback ownership separately. A userspace sort is not kernel startup. </p><p>'+link('research/2026-12/dp361-interim/reports/2026-12-06-xnu-fusion-the-bootstrap-boundary.md','DP361 results 71-80')+'</p></section>')
+
+title,description,body=custom['handbook']
+custom['handbook']=(title,description,body+'<section class="section"><h2>Exercise: distinguish a link from a return</h2><p>Keep a known-good baseline, original refusal controls, exact build identity, and independent runtime evidence. Preserve implementation and review provenance. A successful checked entry is not an entire operating system boot.</p><p>'+link(report,'DP361 extraordinary results 81-87')+'</p></section>')
 
 asset_version=hashlib.sha256((SRC/'assets'/'style.css').read_bytes()+(SRC/'assets'/'site.js').read_bytes()).hexdigest()[:12]
 
