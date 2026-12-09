@@ -108,10 +108,11 @@ def inline(text,sha,lookup,current):
         out.extend([esc(text[start:m.start()]),token(m)]);start=m.end()
     out.append(esc(text[start:]));return "".join(out)
 # Only these reviewed presentation blocks are translated; never trust raw HTML.
-DONATION_SUPPORT = '<p align="center"> <sub>Support the maintainer via the existing <a href="https://diyaudio.rs/">diyAudio.rs</a> donation button. Thank you!</sub> </p>'
+DONATION_SUPPORT = '<p align="center"> <sub>Donations made to support XNULINUX go back into the project. Use the existing <a href="https://diyaudio.rs/">diyAudio.rs</a> donation button. Thank you!</sub> </p>'
 DONATION_PAYPAL = '<p align="center"> <a href="https://www.paypal.com/cgi-bin/webscr?cmd=_s-xclick&amp;hosted_button_id=AEXH39XRNHZQ2&amp;currency_code=EUR"><img src="https://img.shields.io/badge/PayPal-donate-0070BA?logo=paypal&amp;logoColor=white" alt="Donate via PayPal"></a> </p>'
 DONATION_RENDERED = {
-    DONATION_SUPPORT: '<p class="fine">Support the maintainer via the existing <a href="https://diyaudio.rs/">diyAudio.rs</a> donation button. Thank you!</p>',
+    DONATION_SUPPORT: '<p class="fine">Donations made to support XNULINUX go back into the project. Use the existing <a href="https://diyaudio.rs/">diyAudio.rs</a> donation button. Thank you!</p>',
+    '<p align="center"> <sub>Support the maintainer via the existing <a href="https://diyaudio.rs/">diyAudio.rs</a> donation button. Thank you!</sub> </p>': '<p class="fine">Donations made to support XNULINUX go back into the project. Use the existing <a href="https://diyaudio.rs/">diyAudio.rs</a> donation button. Thank you!</p>',
     DONATION_PAYPAL: '<p><a href="https://www.paypal.com/cgi-bin/webscr?cmd=_s-xclick&amp;hosted_button_id=AEXH39XRNHZQ2&amp;currency_code=EUR">Donate via PayPal</a></p>',
 }
 class VisibleMarkupCheck(HTMLParser):
