@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="490" viewBox="0 0 900 490" role="img" aria-labelledby="title desc">
+<title id="title">Shared Monterey component provenance</title><desc id="desc">Beringia execution sources are incorporated into the FKI candidate and the hosted machine layer is ported to Monterey. Existing AFK-derived and project-maintained memory, loader, services and lifecycle remain. IHK is a lifecycle reference, not the runtime basis.</desc>
+<rect width="900" height="490" rx="12" fill="#f6f9fc"/>
+<g font-family="DejaVu Sans,system-ui,sans-serif">
+<text x="32" y="35" font-size="25" font-weight="700" fill="#183047" text-anchor="start">What we reused. What we retained.</text>
+<text x="32" y="62" font-size="15" font-weight="400" fill="#4a6278" text-anchor="start">Shared Monterey candidate • upstream provenance and project integration</text>
+<rect x="24" y="83" width="420" height="68" rx="9" fill="#e9f2fa" stroke="#7da4c4" stroke-width="1.5"/>
+<text x="42" y="106" font-size="16" font-weight="700" fill="#183047" text-anchor="start">BERINGIA / execution backend</text>
+<text x="42" y="126" font-size="14" font-weight="400" fill="#183047" text-anchor="start">host/cpu.c · world.c · world_asm.S</text>
+<text x="42" y="144" font-size="13" font-weight="400" fill="#4a6278" text-anchor="start">GPL-2.0-only · revision 39980d4b</text>
+<path d="M444 117H472m-7 -5 7 5 -7 5" fill="none" stroke="#246a9c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="480" y="83" width="396" height="68" rx="9" fill="#d1e7f7" stroke="#7da4c4" stroke-width="1.5"/>
+<text x="498" y="109" font-size="18" font-weight="700" fill="#183047" text-anchor="start">fki.ko</text>
+<text x="498" y="132" font-size="14" font-weight="400" fill="#183047" text-anchor="start">Adapted x86 execution backend</text>
+<rect x="24" y="163" width="420" height="68" rx="9" fill="#e9f2fa" stroke="#7da4c4" stroke-width="1.5"/>
+<text x="42" y="186" font-size="16" font-weight="700" fill="#183047" text-anchor="start">BERINGIA / XNU machine layer</text>
+<text x="42" y="206" font-size="14" font-weight="400" fill="#183047" text-anchor="start">Hosted machine-layer reference</text>
+<text x="42" y="224" font-size="13" font-weight="400" fill="#4a6278" text-anchor="start">Ported to Monterey DP361</text>
+<path d="M444 197H472m-7 -5 7 5 -7 5" fill="none" stroke="#246a9c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="480" y="163" width="396" height="68" rx="9" fill="#d1e7f7" stroke="#7da4c4" stroke-width="1.5"/>
+<text x="498" y="189" font-size="18" font-weight="700" fill="#183047" text-anchor="start">Shared XNU machine layer</text>
+<text x="498" y="212" font-size="14" font-weight="400" fill="#183047" text-anchor="start">Adapted to linux64_x86_call</text>
+<rect x="24" y="246" width="852" height="105" rx="9" fill="#ffffff" stroke="#7da4c4" stroke-width="1.5"/>
+<text x="42" y="270" font-size="16" font-weight="700" fill="#183047" text-anchor="start">AFK-derived / XNULINUX-maintained common components</text>
+<text x="42" y="295" font-size="16" font-weight="400" fill="#183047" text-anchor="start">CMA memory     •     xnu.ko loader     •     linux64 ABI 9 services</text>
+<text x="42" y="320" font-size="16" font-weight="400" fill="#183047" text-anchor="start">Lifecycle: startup, shutdown and teardown</text>
+<text x="42" y="340" font-size="14" font-weight="600" fill="#165b8e" text-anchor="start">One service boundary. No second host-service layer.</text>
+<rect x="24" y="365" width="852" height="82" rx="9" fill="#fdf1eb" stroke="#d4a88d" stroke-width="1.5"/>
+<text x="42" y="390" font-size="16" font-weight="700" fill="#80492f" text-anchor="start">IHK / McKernel: lifecycle reference only</text>
+<text x="42" y="413" font-size="15" font-weight="400" fill="#633d2c" text-anchor="start">Reviewed execution path relied on unexported Linux internals.</text>
+<text x="42" y="434" font-size="14" font-weight="600" fill="#633d2c" text-anchor="start">Not adopted as our runtime basis.</text>
+<text x="450" y="474" font-size="14" font-weight="600" fill="#4a6278" text-anchor="middle">Candidate integration • Build evidence is not execution qualification</text>
+</g>
+</svg>

@@ -11,3 +11,5 @@ notices for any additional rights.
 
 Source project: https://github.com/mikorist/xnulinux-x86_64
 Upstream: https://github.com/AFK-surf/xnulinux
+
+The shared Monterey diagrams in `assets/shared-deployment-paths.svg` and `assets/shared-component-provenance.svg` are editable project editorial diagrams mirrored from the engineering repository. They illustrate the proposed candidate and upstream provenance, not a running hosted system. Use these in current coverage; the older architecture assets are retained as historical illustrations.
