@@ -39,7 +39,7 @@ def github():
     return vals
 # Approved static inputs for this website source revision. See LICENSE and ASSETS.md.
 # Review provenance and permitted editorial use before changing any entry.
-PUBLIC_CONTENT_COMMIT = "3403748ea4f312456ded5224abf06b7a78e5a316"
+PUBLIC_CONTENT_COMMIT = "b762fd3328d8e21f900c86427e2c96b6b1e3149c"
 PUBLIC_SITE_INPUTS = {
     "assets/architecture.svg": (2094, "53b7b38a6205929b32f9b5e7f6e45f8f90717d78c2c18eeefcb5c008432a022c"),
     "assets/parallel-boot.svg": (1943, "9aa61fa3ab4c36fe92f618ce4243a572b843bc91a5b24a97f5d2027e963d13ac"),
