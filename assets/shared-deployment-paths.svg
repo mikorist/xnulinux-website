@@ -3,7 +3,7 @@
 <rect width="900" height="460" rx="12" fill="#f6f9fc"/>
 <g font-family="DejaVu Sans,system-ui,sans-serif">
 <text x="32" y="35" font-size="26" font-weight="700" fill="#183047" text-anchor="start">Two development paths</text>
-<text x="32" y="61" font-size="17" font-weight="400" fill="#4a6278" text-anchor="start">One shared Monterey implementation</text>
+<text x="32" y="61" font-size="17" font-weight="400" fill="#4a6278" text-anchor="start">Target architecture with one shared Monterey kernel</text>
 <rect x="24" y="78" width="852" height="160" rx="9" fill="#e9f2fa" stroke="#7da4c4" stroke-width="1.5"/>
 <text x="42" y="106" font-size="19" font-weight="700" fill="#165b8e" text-anchor="start">HOSTED</text>
 <rect x="42" y="120" width="187" height="62" rx="9" fill="#ffffff" stroke="#9bb9d1" stroke-width="1.5"/>
@@ -41,7 +41,7 @@
 <text x="768.5" y="319" font-size="16" font-weight="700" fill="#183047" text-anchor="middle">Darwin userspace</text>
 <text x="768.5" y="340" font-size="14" font-weight="400" fill="#183047" text-anchor="middle">PID 1 target</text>
 <text x="42" y="380" font-size="15" font-weight="500" fill="#183047" text-anchor="start">Linux owns hardware • shared services and lifecycle</text>
-<text x="42" y="400" font-size="14" font-weight="400" fill="#4a6278" text-anchor="start">Separate validation • future installation and Recovery</text>
-<text x="450" y="443" font-size="15" font-weight="600" fill="#4a6278" text-anchor="middle">Candidate architecture • Modules built, hosted runtime not qualified</text>
+<text x="42" y="400" font-size="14" font-weight="400" fill="#4a6278" text-anchor="start">First physical target: i5-7500T. Apple Recovery is an external user input.</text>
+<text x="450" y="443" font-size="15" font-weight="600" fill="#4a6278" text-anchor="middle">Shared kernel and modules built. Physical Fusion and Hosted execution remain unverified.</text>
 </g>
 </svg>

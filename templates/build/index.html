@@ -1,2 +1,21 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Build &amp; test | XNULINUX x86_64</title><meta name="description" content="Developer entry point. Independent XNU/Darwin compatibility research on Linux-hosted Intel and AMD PCs."><meta property="og:title" content="Build &amp; test | XNULINUX x86_64"><meta property="og:description" content="Developer entry point"><meta property="og:url" content="https://xnulinux.mikorist.com/build/"><meta property="og:type" content="website"><link rel="canonical" href="https://xnulinux.mikorist.com/build/"><link rel="icon" href="/logo.svg" type="image/svg+xml"><link rel="stylesheet" href="/style.css"><link rel="alternate" type="application/rss+xml" title="XNULINUX research" href="/rss.xml"><script src="/search.js" defer></script></head><body><header><div><div class="headerline"><a class="brand" href="/"><img class="mascot" src="/logo.svg" alt="XNULINUX mascot" width="44" height="44"> XNULINUX <small>x86_64</small></a><div class="search"><input type="search" id="q" aria-label="Search website" placeholder="Search documentation…"><div id="results" aria-live="polite"></div></div><a href="https://github.com/mikorist/xnulinux-x86_64">GitHub ↗</a></div><nav aria-label="Main navigation"><a href="/" >Home</a><a href="/architecture/" >Architecture</a><a href="/status/" >Status</a><a href="/hardware/" >Hardware</a><a href="/roadmap/" >Roadmap</a><a href="/devlog/" >Devlog</a><a href="/docs/" >Documentation</a><a href="/downloads/" >Downloads</a><a href="/community/" >Community</a></nav></div></header><main><p class="eyebrow">BUILD &amp; TEST / XNULINUX</p><h1>Developer entry point</h1><p>If you came here to type make and get a running kernel, we are not there yet. The current research tree is neither a supported clean-source build nor an installer. Start with the documented public userspace tests: the README states that two tests require no root, macOS image or kernel module insertion.</p><pre><code>git clone https://github.com/mikorist/xnulinux-x86_64.git
-cd xnulinux-x86_64</code></pre><p>Follow the actual test instructions. A generic build command would be a guess, and guesses are not build recipes.</p><p><a href='https://github.com/mikorist/xnulinux-x86_64/blob/main/tests/README.md'>Tests and prerequisites</a> · <a href='https://github.com/mikorist/xnulinux-x86_64/blob/main/docs/evidence/README.md'>Evidence</a></p></main><footer><div><p>XNULINUX x86_64 · Independent experimental research · <a href="/about/">About</a> · <a href="/credits/">Credits &amp; licensing</a> · <a href="/faq/">FAQ</a> · <a href="/build/">Build &amp; test</a> · <a href="/press/">Press</a> · <a href="/rss.xml">RSS</a></p><p>Hosted by <a href="https://mikorist.com">Mikorist</a>. Not affiliated with Apple Inc.</p></div></footer></body></html>
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Build and test | XNULINUX x86_64</title></head>
+<body><main>
+<h1>Build and test</h1>
+<p class="lead">Start with a test you can reproduce in a Linux process.</p>
+<pre><code>git clone https://github.com/mikorist/xnulinux-x86_64.git
+cd xnulinux-x86_64
+git rev-parse HEAD
+cd tests/hosted/monterey/replay-verifier
+python3 -B -m unittest -v test_replay_verify.py</code></pre>
+<p>The verifier runs on synthetic evidence with Python's standard library. The <a href="/docs/read/tests/">public tests guide</a> gives its scope and prerequisites. The latest shared kernel was built with retained objects. A clean checkout cannot yet recreate that entire build.</p>
+<p>For the component recipes and the distinction between a kernel link and a CPU test, see the <a href="/docs/read/latest/">engineering report</a>.</p>
+<section class="section">
+<h2>What We Distribute</h2>
+<p>Reviewed source, project patches, build recipes and tests are available under their component licenses. See the <a href="/licensing/#what-we-distribute">distribution policy</a> for source-built kernels, Linux components and firmware.</p>
+<h2>What We Never Distribute</h2>
+<p>Proprietary Apple software stays out of public Git history, release archives, ISO images, firmware, Hosted packages and CI artifacts. This includes nested archives and disk images. <a href="/licensing/#what-we-never-distribute">Read the full exclusions.</a></p>
+<h2>User-Supplied Apple Software</h2>
+<p>If a user selects an external macOS root, the user must supply it independently under the applicable license. XNULINUX provides no Apple license. <a href="/licensing/#user-supplied-apple-software">Read the external input and hardware terms.</a></p>
+</section>
+</main></body></html>

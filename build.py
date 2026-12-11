@@ -1,23 +1,43 @@
 #!/usr/bin/env python3
 """Build a static site from public XNULINUX state. No remote code is executed."""
+import argparse
 import datetime as dt, html, json, os, pathlib as P, re, shutil, sys, tempfile, urllib.request, zipfile, hashlib, urllib.parse, xml.etree.ElementTree as ET
 from html.parser import HTMLParser
 from xml.sax.saxutils import escape as xml
-from portal import github, fingerprint, doc_catalog, documents, statistics, milestones, checkpoint_label, research_archive_links, request, RAW as PUBLIC_RAW
+from portal import current_status, verify_page_links, GitPreview, repository_file, PUBLIC_CONTENT_COMMIT, reviewed_inputs, github, fingerprint, doc_catalog, documents, statistics, milestones, checkpoint_label, research_archive_links
 SRC=P.Path(__file__).resolve().parent
-OUT=P.Path(os.environ.get('XNULINUX_OUTPUT',str(SRC/'releases'))).resolve()
+site_inputs=reviewed_inputs(SRC)
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--preview-from', type=P.Path, metavar='ENGINEERING_GIT',
+                    help='read reviewed Git blobs locally and build into OUTPUT/preview')
+parser.add_argument('--preview-metadata', type=P.Path,
+                    help='optional captured public GitHub metadata for the same source commit')
+parser.add_argument('--preview-commit', help='exact committed source for a local review')
+parser.add_argument('--output', type=P.Path, help='release directory, or parent of the preview directory')
+args = parser.parse_args()
+if (args.preview_commit or args.preview_metadata) and not args.preview_from:
+    parser.error('preview options require --preview-from')
+if args.preview_from and not args.output:
+    parser.error('give --output for the isolated preview')
+OUT=(args.output or P.Path(os.environ.get('XNULINUX_OUTPUT', str(SRC/'releases')))).resolve()
+if args.preview_from:
+    OUT = OUT / 'preview'
 OUT.mkdir(parents=True,exist_ok=True)
 BASE='https://xnulinux.mikorist.com'
 REPO='https://github.com/mikorist/xnulinux-x86_64'
-gh=github()
-RAW='https://raw.githubusercontent.com/mikorist/xnulinux-x86_64/'+gh['sha']+'/PROJECT-STATE.json'
+if args.preview_from:
+    source = GitPreview(args.preview_from, args.preview_commit or PUBLIC_CONTENT_COMMIT)
+    gh = source.metadata(args.preview_metadata)
+    read_file = source.read
+else:
+    gh = github()
+    if gh["sha"] != PUBLIC_CONTENT_COMMIT:
+        raise ValueError("Remote source changed: review its release inputs before rendering")
+    read_file = repository_file
 def e(x): return html.escape(str(x),quote=True)
 def link(path,label): return f'<a href="{e(doc_routes.get(path,REPO+"/blob/"+gh["sha"]+"/"+path))}">{e(label)} →</a>'
 def read_state():
-    req=urllib.request.Request(RAW,headers={'User-Agent':'XNULINUX-site/1.0','Accept':'application/json'})
-    with urllib.request.urlopen(req,timeout=20) as r:
-        raw=r.read(512001)
-    if len(raw)>512000: raise ValueError('manifest too large')
+    raw=read_file(gh['sha'], 'PROJECT-STATE.json', 512000)
     d=json.loads(raw)
     cp=d['research_checkpoint']; c=d['candidate']; total=c['link_inputs']
     if d.get('schema_version')!=1 or type(cp)!=int or not 875<=cp<1000000 or type(total)!=int or not 0<total<1000000: raise ValueError('unexpected schema')
@@ -35,21 +55,25 @@ def read_state():
     if old.exists() and json.loads(old.read_text())['research_checkpoint']>cp: raise ValueError('checkpoint rollback rejected')
     return d,valid,report,raw
 d,history,report,raw=read_state()
+if 'current_status' in d or not args.preview_from:
+    current_status(d)
 analytics_id=os.environ.get('XNULINUX_GA4_ID','').strip()
 if analytics_id and not re.fullmatch(r'G-[A-Z0-9]{6,32}',analytics_id): raise ValueError('Invalid GA4 measurement ID')
-digest=hashlib.sha256((fingerprint(SRC,raw,gh)+'\0'+analytics_id).encode()).hexdigest()
+digest=hashlib.sha256((fingerprint(SRC,raw,gh,site_inputs)+'\0'+analytics_id).encode()).hexdigest()
 previous=OUT/'current'/'project-summary.json'
 if previous.exists() and json.loads(previous.read_text()).get('build_fingerprint')==digest and os.environ.get('XNULINUX_FORCE_BUILD')!='1':
     print('No public source, statistics or website source change; current release retained.')
     sys.exit(0)
 catalog=doc_catalog(report,d['references'])
-mirrors,doc_routes=documents(catalog,gh['sha'])
+mirrors,doc_routes=documents(catalog,gh['sha'],read_file)
 cp=d['research_checkpoint']; mcp,n,remaining=history[-1]; total=d['candidate']['link_inputs']; pct=100*n/total
 current_public_id=checkpoint_label(cp)
 interim=d.get('interim_research',{})
 if interim.get('status')=='OPEN_SCOPED_OBSERVATION' and interim.get('last_closed_checkpoint')==cp and interim.get('public_id')==checkpoint_label(cp+1):
     current_public_id=interim['public_id']
-now=dt.datetime.now(dt.timezone.utc).replace(microsecond=0)
+# SOURCE_DATE_EPOCH is optional when comparing two builds with identical inputs.
+now=(dt.datetime.fromtimestamp(int(os.environ["SOURCE_DATE_EPOCH"]), dt.timezone.utc)
+     if "SOURCE_DATE_EPOCH" in os.environ else dt.datetime.now(dt.timezone.utc).replace(microsecond=0))
 stamp=now.isoformat().replace('+00:00','Z')
 def scoped_gate(key):
     val=d.get('qualification',{}).get(key)
@@ -85,12 +109,57 @@ def desktop_metric():
     done=sum(x['status']=='COMPLETE' for x in stages); count=len(stages)
     rows=''.join('<tr><td>'+e(x['name'])+'</td><td>'+e(x['status'].replace('_',' ').title())+'</td></tr>' for x in stages)
     return f'''<div class="metric"><div class="metric-top"><span class="kicker">{e(baseline)} · ROAD TO A DESKTOP</span><span class="pill neutral">MILESTONE INDEX</span></div><p>Neither development target is complete. The evidence below records individual scoped milestones, not the completeness of a product.</p><p class="fine">Historical milestone index. Not an estimate of development time, effort or overall OS completeness. Physical and hosted qualification remain separate.</p><details><summary>How we count progress</summary><div class="table-wrap"><table><thead><tr><th>Milestone</th><th>State</th></tr></thead><tbody>{rows}</tbody></table></div><p>{link(report,'Evidence and current report')}</p></details></div>'''
-def desktop_context():
-    data=d.get('desktop_progress')
-    if not isinstance(data,dict): return ''
-    stages=data['milestones']; done=sum(x['status']=='COMPLETE' for x in stages); total_stages=len(stages)
-    index=data.get('index',report)
-    return f'<section class="panel"><p class="kicker">{e(data["baseline"])} · ROAD TO A DESKTOP</p><h2>Latest verified research</h2><p>{e(latest_hosted())}</p><p><strong>Next:</strong> {e(d.get("next","See roadmap"))}</p><p>{link(index,"Desktop roadmap and evidence")} · {link(report,"Latest dated report")} · <a href="/status/">Qualification gates</a></p><p class="fine">Neither development target is complete. Hosted and physical qualification are independent.</p></section>'
+def public_snapshot():
+    return d.get('current_status', {})
+
+
+def latest_update():
+    snap = public_snapshot()
+    date = snap.get('date') or d.get('desktop_progress', {}).get('report_date')
+    heading = snap.get('title') or 'Research update'
+    summary = snap.get('summary') or latest_hosted()
+    when = f'<time datetime="{e(date)}">{e(date)}</time>' if date else ''
+    return (f'<section class="section current-update">{when}<h2>{e(heading)}</h2>'
+            f'<p>{e(summary)}</p><p>{link(report, "Read the engineering report")} · '
+            '<a href="/status/#observations">Results by test environment</a></p></section>')
+
+
+def observations():
+    snap = public_snapshot()
+    if not snap:
+        return '<section id="observations"><h2>Published observations</h2><p>'+link(report, 'Read the dated report')+'</p></section>'
+    rows = ''.join(
+        '<tr><th scope="row">'+e(row['area'])+'</th><td>'+e(row['environment'])+'</td><td>'+e(row['result'])+'</td></tr>'
+        for row in snap['evidence'])
+    remaining = ''.join('<li>'+e(item)+'</li>' for item in snap['remaining'])
+    return ('<section class="section" id="observations"><h2>What ran, and where</h2>'
+            f'<p>Monterey XNU <code>{e(snap["kernel"]["version"])}</code> · Liquorix '
+            f'<code>{e(snap["linux_target"])}</code> · FKI ABI {e(snap["fki_abi"])} · '
+            f'Linux64 wire ABI {e(snap["linux64_wire_abi"])}.</p>'
+            '<div class="table-wrap" tabindex="0" role="region" aria-label="Test environments and observations">'
+            '<table><thead><tr><th>Component</th><th>Environment</th><th>Observation</th></tr></thead>'
+            '<tbody>'+rows+'</tbody></table></div></section><section class="section">'
+            '<h2>What still blocks execution</h2><ul>'+remaining+'</ul></section>')
+
+
+def physical_hardware():
+    rows = public_snapshot().get('hardware', [])
+    if not rows:
+        return '<p>'+link('docs/hardware-compatibility.md', 'Read the dated hardware observations')+'</p>'
+    def value(item):
+        return e(', '.join(map(str, item)) if isinstance(item, list) else item)
+    table = ''.join(
+        '<tr><th scope="row">'+value(row['cpu'])+'</th><td>'+value(row['boot'])+'</td><td>'
+        +value(row['logical_cpus'])+'</td><td>'+value(row['drivers'])+'</td><td>'
+        +value(row['protection'])+'</td></tr>' for row in rows)
+    return ('<section class="section"><h2>Physical Linux foundation boots</h2>'
+            '<p>The same USB started stock Liquorix on these machines. The driver column records Linux observations. '
+            'The test did not start XNU, a Darwin process, a Mac graphics session or a Darwin audio stream.</p>'
+            '<div class="table-wrap" tabindex="0" role="region" aria-label="Physical Linux boot observations"><table>'
+            '<thead><tr><th>Processor</th><th>Firmware boot</th><th>Logical CPUs</th><th>Linux drivers or devices</th>'
+            '<th>CPU and Linux observations</th></tr></thead><tbody>'+table+'</tbody></table></div></section>')
+
+
 def track_note(track,key,fallback):
     value=d.get('development_tracks',{}).get(track,{}).get(key)
     if isinstance(value,str) and value.strip():return value.strip()
@@ -107,33 +176,49 @@ def latest_functional():
 def earlier_research(extra=""):
     return '<details class="activity"><summary>Earlier research and engineering history (CP / DP)</summary><p>Previous dated reports and standalone diagnostics. Their original test scope and failures remain in the archive.</p><p><strong>Earlier VM diagnostics:</strong> '+e(latest_functional())+'</p><ul class="archive-list">'+''.join('<li>'+link(path,label)+'</li>' for path,label in archive_links)+'</ul><p>'+link('research/README.md','Complete research journal')+' · '+link('research/monograph/README.md','Research monograph')+' · <a href="/changelog/">Historical reproduction</a> · <a href="/performance/">Performance &amp; latency</a></p>'+extra+'</details>'
 def read_archive():
-    journal,_=request(PUBLIC_RAW+gh['sha']+'/research/README.md')
+    journal=read_file(gh['sha'],'research/README.md')
     index=d.get('desktop_progress',{}).get('index','')
     dated=b''
     if isinstance(index,str) and re.fullmatch(r'research/20\d{2}-\d{2}/dp\d{3}-interim/README\.md',index):
-        dated,_=request(PUBLIC_RAW+gh['sha']+'/'+index)
+        dated=read_file(gh['sha'],index)
     return research_archive_links(journal.decode('utf-8'),dated.decode('utf-8'),index,report)
 archive_links=read_archive()
-AI_METHOD = 'One human maintainer, three paid Pro-level AI services (OpenAI ChatGPT/GPT, Anthropic Claude and xAI Grok), and a distributed engineering lab: local Intel and AMD machines, remote servers, networked tools and Borg backups. GPT and Claude handle assigned engineering and review; Grok provides occasional independent comparisons. The maintainer directs the work and controls builds and publication.'
+AI_METHOD = ('Mikorist sets the engineering scope, verifies results and approves publication. '
+             'Local Linux machines carry out builds and tests through authorized tools. '
+             'Parallel agents can investigate separate components. One integrator brings their changes together, '
+             'and a reviewer checks the original sources, artifacts and test output.')
+
 
 def ai_method():
-    return '<p>'+e(AI_METHOD)+' '+link("AI-METHODOLOGY.md","AI-assisted development")+'</p>'
+    return '<p>'+e(AI_METHOD)+' '+link("AI-METHODOLOGY.md","Engineering roles and method")+'</p>'
 
-def latest_update():
-    date=d.get('desktop_progress',{}).get('report_date','')
-    date_text=('<p class="kicker">'+e(date)+' · '+e(current_public_id)+'</p>') if date else ''
-    return '<section class="section current-update"><h2>Research update</h2>'+date_text+'<p>'+e(latest_hosted())+'</p><p><strong>Next:</strong> '+e(d.get('next','See the roadmap.'))+'</p><p>'+link(report,'Read the latest research report')+' · <a href="/status/">Qualification gates</a></p></section>'
+
 def parallel_boot():
-    return '<section class="section"><h2>Two development paths</h2><div class="tiles"><article id="hosted"><span class="kicker">XNULINUX HOSTED</span><h3>Darwin on an existing Linux system</h3><p>Following AFK-surf, Linux retains hardware, drivers and resources. FKI connects a separate XNU kernel to the Linux host. Intel and AMD are independent qualification targets.</p></article><article id="fusion"><span class="kicker">XNU FUSION</span><h3>A dedicated dual-kernel system</h3><p>A possible package combining Liquorix Linux, FKI and XNU, started through standard GNU GRUB. It shares the hosted architecture but is not required for XNULINUX Hosted. <a href="/media/shared-deployment-paths.svg">Shared deployment paths</a>.</p></article></div><p>Both paths are developed in parallel with a shared fki.ko and xnu.ko module layout and aim at version-matched Darwin userspace and a compatible graphical environment. QEMU is a development and regression tool, not a mandatory production layer. No complete hosted desktop or installable release is qualified.</p><p><strong>Next functional target:</strong> the existing Darwin PID 1 fixture through the normal AFK-style lifecycle. Hosted component validation is practical first; Fusion development proceeds in parallel.</p></section>'
+    return (
+        '<section class="section"><h2>How the kernels fit together</h2><div class="tiles">'
+        '<article id="fusion"><h3>XNU Fusion</h3><p>On a dedicated PC, GRUB starts stock Liquorix. '
+        'Linux owns the CPU resources, memory and physical drivers. The loader and Foreign Kernel Interface '
+        '(FKI) are intended to start Monterey XNU and carry requests to Linux. XNU supplies Mach and BSD '
+        'to Darwin programs. The first physical target is the Kaby Lake Core i5-7500T.</p></article>'
+        '<article id="hosted"><h3>XNULINUX Hosted</h3><p>An existing Linux installation supplies the hardware '
+        'drivers and host services. Hosted uses the same Monterey XNU core. Loading and returning from that '
+        'kernel on a running Linux system requires a qualified execution interface.</p></article>'
+        '<article id="standalone"><h3>Standalone</h3><p>The XNU-only boot path tests kernel and userspace behavior '
+        'under selected QEMU CPU models. Its project-owned PID 1 provides a regression test. Fusion and Hosted '
+        'have their own execution requirements.</p></article></div>'
+        '<p><a href="/docs/read/architecture/">Architecture reference</a> · '
+        '<a href="/licensing/#user-supplied-apple-software">Darwin and external Apple software</a></p></section>')
+
+
 def shared_architecture_figures():
     return ('<section class="section"><h2>One shared implementation</h2>'
             '<p>Hosted targets an existing Linux installation; Fusion targets a dedicated Liquorix system booted by GNU GRUB. The module sources and Monterey core are shared, with independent target qualification.</p>'
-            '<figure class="architecture-figure shared-figure"><a href="/media/shared-deployment-paths.svg"><img src="/media/shared-deployment-paths.svg" alt="Hosted and Fusion candidate startup paths" width="900" height="460" loading="lazy"></a><figcaption>Proposed startup paths; not a demonstrated hosted boot. Select the diagram for its full-size SVG.</figcaption></figure>'
+            '<figure class="architecture-figure shared-figure"><a href="/media/shared-deployment-paths.svg"><img src="/media/shared-deployment-paths.svg" alt="Target startup paths for an existing Linux host and a GRUB-booted Liquorix PC" width="900" height="460" loading="lazy"></a><figcaption>Target startup paths. Physical Fusion and Hosted execution remain unqualified. Select the diagram to enlarge it.</figcaption></figure>'
             '<p>Beringia contributes the adapted x86 execution backend and hosted machine layer. The existing AFK-derived and XNULINUX-maintained memory, loader, services and lifecycle retain one service boundary. IHK/McKernel is a lifecycle reference only.</p>'
-            '<figure class="architecture-figure shared-figure"><a href="/media/shared-component-provenance.svg"><img src="/media/shared-component-provenance.svg" alt="Beringia contribution and retained common components; IHK lifecycle reference only" width="900" height="490" loading="lazy"></a><figcaption>Component provenance in the December 10 candidate. Neither target has been qualified for hosted execution.</figcaption></figure>'
+            '<figure class="architecture-figure shared-figure"><a href="/media/shared-component-provenance.svg"><img src="/media/shared-component-provenance.svg" alt="Beringia contribution and retained common components; IHK lifecycle reference only" width="900" height="490" loading="lazy"></a><figcaption>Source provenance of the shared components. The Beringia execution path still needs an interface that preserves Linux memory and CPU protections.</figcaption></figure>'
             '<p><a href="/docs/read/architecture/#shared-components-and-upstream-provenance">Detailed architecture and upstream provenance</a> · <a href="/docs/read/latest/">Build evidence and limits</a></p></section>')
 def development_tracks():
-    return '<section class="section"><h2>Three independent development tracks</h2><p>Latest published research: <strong>'+current_public_id+'</strong> (CP'+str(cp)+'). Each track answers a different question. Rebuilding an old executable does not make AMD boot or turn a hosted component into a running Darwin system.</p>'+tiles([('TRACK A · REPRODUCTION','Historical CP602 inputs','/status/',f'{n:,} of {total:,} regenerated; {remaining:,} retained. Object inventory: {checkpoint_label(mcp)}. Clean-source build: '+gates['clean_source_build']+'.'),('TRACK B · FUNCTIONAL','Intel and AMD VM diagnostics','/hardware/',latest_functional()+' Full AMD boot: '+gates['complete_amd_boot']+'.'),('TRACK C · HOSTED','Linux-hosted Monterey','/architecture/',latest_hosted()+' Full hosted qualification: '+gates['complete_hosted_boot']+'.')])+'</section>'
+    return '<section class="section"><h2>Historical qualification tracks</h2><p>Research sequence <strong>'+current_public_id+'</strong> (CP'+str(cp)+'). Each track answers a different question. Rebuilding an old executable does not make AMD boot or turn a hosted component into a running Darwin system.</p>'+tiles([('TRACK A · REPRODUCTION','Historical CP602 inputs','/status/',f'{n:,} of {total:,} regenerated; {remaining:,} retained. Object inventory: {checkpoint_label(mcp)}. Clean-source build: '+gates['clean_source_build']+'.'),('TRACK B · FUNCTIONAL','Intel and AMD VM diagnostics','/hardware/',latest_functional()+' Full AMD boot: '+gates['complete_amd_boot']+'.'),('TRACK C · HOSTED','Linux-hosted Monterey','/architecture/',latest_hosted()+' Full hosted qualification: '+gates['complete_hosted_boot']+'.')])+'</section>'
 def chart():
     h=[(a,b) for a,b,c in history if a>=630]
     if len(h)<2:return ''
@@ -156,34 +241,35 @@ def historical_matrix():
     return f'''<div class="table-wrap"><table><thead><tr><th>Earlier test</th><th>State</th><th>Scope</th></tr></thead><tbody><tr><td>CP627 · Intel-model standalone PID 1</td><td><span class="pill scoped">PASS · SCOPED</span></td><td>CP627: owned Darwin fixture, ordinary console completion in Broadwell-v2 TCG on both development hosts; not launchd or native hosted execution.</td></tr><tr><td>XNU-only QEMU diagnostics (Intel and AMD)</td><td><span class="pill scoped">SCOPED EVIDENCE</span></td><td>{e(latest_functional())} See current published report for exact scope.</td></tr></tbody></table></div>'''
 def matrix():
     return f'''<div class="table-wrap" tabindex="0" role="region" aria-label="Scrollable data table"><table><thead><tr><th>Qualification</th><th>State</th><th>Scope / evidence</th></tr></thead><tbody><tr><td>AMD-model full boot</td><td>{gate('complete_amd_boot')}</td><td>Independent vendor qualification; the historical native Ryzen KVM component tests are separate evidence.</td></tr><tr><td>Complete Linux-hosted XNU</td><td>{gate('complete_hosted_boot')}</td><td>Scoped evidence does not qualify the full kernel or Darwin userspace.</td></tr><tr><td>Clean-source build</td><td>{gate('clean_source_build')}</td><td>Retained executable input reproduction is not a clean-source build.</td></tr><tr><td>Source licensing clearance</td><td>{gate('source_license_clearance')}</td><td>No blanket rights or binary distribution approval asserted.</td></tr></tbody></table></div>'''
-home=f'''<section class="hero"><div class="hero-copy"><p class="kicker"><span class="live-dot"></span> INDEPENDENT OPEN SOURCE RESEARCH · x86_64</p><h1>XNULINUX<span class="accent">.</span></h1><p class="lead"><strong>XNU for the PC.</strong></p><p>Independent XNU and Darwin research on x86_64.</p><p class="lead">A PC is a perfectly good computer. Why make it pretend to be a Mac? We are adapting XNU and Darwin to ordinary Intel and AMD PCs using the AFK-surf Linux/FKI architecture. The hardware stays honest.</p><p><strong>Your PC. Your kernel. Your freedom.</strong></p><div class="actions"><a class="button" href="/docs/">Start here <span>→</span></a><a class="button secondary" href="{REPO}">View source on GitHub ↗</a></div><p class="fine"><span class="pill hold">EXPERIMENTAL</span> Research in progress. No installable OS or working macOS application environment yet.</p><p class="hero-license"><a href="/licensing/">Open source &amp; licensing <span aria-hidden="true">↗</span></a><span>GPL · APSL · MIT · BSD</span></p></div><div class="hero-art"><div class="art-grid"></div><div class="art-label"><span>XNULINUX / x86_64</span><span>R&amp;D</span></div><img src="/logo.svg" alt="XNULINUX project mascot" width="329" height="337" fetchpriority="high"><div class="art-bottom"><span>GenuineIntel</span><span>AuthenticAMD</span></div></div></section>
-<div class="fact-strip"><div><span class="kicker">TARGET</span><strong>x86_64</strong><small>Standard PCs</small></div><div><span class="kicker">DEVELOPMENT</span><strong>Intel + AMD</strong><small>Independent qualification lanes</small></div><div><span class="kicker">PUBLIC SNAPSHOT</span><strong>{current_public_id}</strong><small><a href="/status/">Current evidence and gates →</a></small></div></div>
-{statistics(gh)}<p class="fine"><a href="/architecture/#hosted">XNULINUX Hosted</a> · <a href="/architecture/#fusion">XNU Fusion</a></p>{parallel_boot()}{shared_architecture_figures()}{latest_update()}{earlier_research()}<section class="section"><h2>One human. Three AI services. A distributed engineering lab.</h2>{ai_method()}</section><section class="section"><div class="sectionhead"><div><p class="kicker">01 / WHY XNULINUX</p><h2>Adapt XNU to the PC.<br>Not the PC to the Mac.</h2></div></div><p class="wide">We started with a kernel, not an installer. First came the compiler, then the linker, then the awkward question of what happens when the CPU actually runs the code. XNU has assumptions about the machine under it. Some are essential; others belong to the hardware it grew up on. Our job is to tell them apart. The x86_64 work builds on the original ARM64 research. Intel and AMD get their own tests. In hosted mode, Linux already knows the hardware; we would rather use that work than duplicate it. Physical CPU and GPU use, low overhead and maintainable code are goals we have to earn with measurements.</p>{tiles([('FOR LINUX USERS','Keep the Linux host','/architecture/','In hosted mode Linux retains hardware ownership; XNU-only QEMU tests remain diagnostic evidence. Physical execution without a mandatory virtual machine is the goal.'),('FOR MAC & HACKINTOSH USERS','A different approach','/about/','The goal is a compatibility platform, not another EFI folder or a macOS installer.'),('FOR DEVELOPERS','Read the evidence','/research/','Read what broke, what we changed, and what the next run actually proved.')])}</section>
-<section class="section"><div class="sectionhead"><div><p class="kicker">02 / DEVELOPMENT</p><h2>The machine gets the last word.</h2><p class="fine">DP361 is the kernel baseline; XNU-only QEMU tests remain diagnostic evidence. Historical reproduction and Linux-hosted Monterey remain independent development tracks.</p></div><a href="/status/">Full qualification matrix →</a></div>{desktop_metric()}<p class="wide">RAM and CPU allocations are configurable, subject to available host resources.</p><p class="fine"><a href="/status/">Read the current evidence and qualification gates.</a> · <a href="/devlog/">Full development log</a></p></section>
-<section class="section"><div class="sectionhead"><div><p class="kicker">03 / ENGINEERING</p><h2>One platform, multiple targets.</h2></div><a href="/hardware/">Hardware &amp; versions →</a></div>{tiles(target_items())}</section>
-<section class="section split"><div><p class="kicker">04 / OPEN RESEARCH</p><h2>Follow the work.<br>Read the source.</h2><p>The monograph follows the work from the first assembly objects to the first strict executable and beyond as chapters are published. We keep the failures, the wrong turns and the reasons for rejecting tempting shortcuts. The reports and source history are there for anyone who wants to check our work. Independent research, derived from AFK-surf/xnulinux.</p><a class="button secondary" href="/docs/read/monograph/">Read the monograph →</a> <a href="/research/">Research archive</a></div><div class="panel"><p class="kicker">FOR JOURNALISTS</p><h2>Press &amp; media</h2><p>Project description, fact sheet, scope boundaries, official repository links and downloadable artwork.</p><a href="/press/">Open press kit →</a></div></section>'''
-status=intro('Development status','What runs, what does not, and what we can actually prove. A successful compile is not a boot. A boot is not a desktop.')+latest_update()+desktop_metric()+'<section class="section"><h2>Qualification matrix</h2>'+matrix()+f'<p>{link("docs/qualification-matrix.md","Full qualification matrix")} · {link("PROJECT-STATE.json","Original project state")}</p></section>'+earlier_research(historical_matrix()+development_tracks()+metric()+chart()+boot_timing_note())+source_note()
+home=f'''<section class="hero"><div class="hero-copy"><p class="kicker">INDEPENDENT OPEN SOURCE RESEARCH · x86_64</p><h1>XNULINUX<span class="accent">.</span></h1><p class="lead"><strong>XNU for the PC.</strong></p><p>Independent XNU and Darwin research on x86_64.</p><p class="lead">Adapt XNU to the PC, not the PC to the Mac.</p><p>Built on the work of <a href="https://github.com/AFK-surf/xnulinux">AFK-surf/xnulinux</a>. Linux owns the hardware. XNU is the kernel for Darwin programs.</p><p><strong>Your PC. Your kernel. Your freedom.</strong></p><div class="actions"><a class="button" href="/status/">Current Status <span aria-hidden="true">→</span></a><a class="button secondary" href="{REPO}">View source on GitHub ↗</a></div><p class="fine"><span class="pill hold">EXPERIMENTAL</span> Research in progress. No installable OS or working macOS application environment yet.</p><p class="hero-license"><a href="/licensing/">Open source &amp; licensing <span aria-hidden="true">↗</span></a><span>GPL · APSL · MIT · BSD</span></p></div><div class="hero-art"><div class="art-grid"></div><div class="art-label"><span>XNULINUX / x86_64</span><span>R&amp;D</span></div><img src="/logo.svg" alt="XNULINUX project mascot" width="329" height="337" fetchpriority="high"><div class="art-bottom"><span>GenuineIntel</span><span>AuthenticAMD</span></div></div></section>
+{latest_update()}{parallel_boot()}
+{shared_architecture_figures()}
+<section class="section split"><div><h2>Read the engineering record</h2><p>The reports preserve the original test environment, the failures and the fixes. The monograph follows the investigation from the first assembly objects through the linker and into execution.</p><a class="button secondary" href="/research/">Engineering reports</a> <a href="/docs/read/monograph/">Research monograph</a></div><div class="panel"><h2>Source and distribution</h2><p>The public project carries reviewed open infrastructure. Proprietary Apple software stays outside its repositories, packages and images.</p><a href="/licensing/">Licensing and distribution policy</a> · <a href="/press/">Press and media</a></div></section>
+{statistics(gh)}'''
+status=intro('Current Status','Builds, process tests, isolated kernel work and physical observations have different scopes.')+latest_update()+observations()+'<section class="section"><h2>Qualification matrix</h2>'+matrix()+f'<p>{link("docs/qualification-matrix.md","Full qualification matrix")} · {link("PROJECT-STATE.json","Original project state")}</p></section>'+earlier_research(historical_matrix()+development_tracks()+desktop_metric()+metric()+chart()+boot_timing_note())+source_note()
 research=intro('Research & evidence','Here is the work, including the parts that did not work. The monograph tells the story; the reports and manifests let you check it.')+latest_update()+earlier_research()+tiles([('CHRONOLOGY','Research archive',REPO+'/blob/main/research/README.md','Dated reports and checkpoint history.'),('MONOGRAPH','Research monograph',REPO+'/blob/main/research/monograph/README.md','An engineering history: the problems, the reasoning, the failures and the fixes.'),('VALIDATION','Evidence index',REPO+'/blob/main/docs/evidence/README.md','Published evidence and scope boundaries.'),('MATRIX','Qualification matrix',REPO+'/blob/main/docs/qualification-matrix.md','Pass, hold and per-target gates.'),('TESTS','Public tests',REPO+'/blob/main/tests/README.md','Start with documented userspace tests.'),('HISTORY','Source commits',REPO+'/commits/main/','Version history and reviewed changes.')])+source_note()
 book=d.get('monograph',{})
 if type(book.get('public_chapters')) is int and type(book.get('indexed_source_records')) is int:
     research+='<section class="section"><h2>From the linker to the first instruction</h2><p>Why did we reject an object with the right symbol? Why did a more complete syscall table produce more unresolved names? Those are the sorts of questions the book follows. It is not a list of green check marks.</p><p>'+f'{book["public_chapters"]:,} individual chapters from {book["indexed_source_records"]:,} indexed journal records. The rest of the chronology is available as research reports; indexed does not mean written or independently reproduced.'+'</p><p><a class="button secondary" href="/docs/read/monograph/">Open the research monograph →</a></p></section>'
 changelog=intro('Changelog','The latest development result and the historical reproduction record.')+latest_update()+earlier_research(chart()+milestones(history,total))+f'<p><a href="{REPO}/commits/main/">Git history ↗</a></p>'+source_note()
 devlog=intro('Development log','The development record, one published batch at a time. The failures stay in the log.')+latest_update()+earlier_research()+'<p><a href="/rss.xml">Subscribe via RSS →</a> · <a href="/research/">Research archive</a> · <a href="/changelog/">Milestone history</a></p>'+source_note()
-press=intro('Press & media','Project facts, artwork and links to the evidence. Please read the scope before writing the headline.')+f'''<section class="press-hero"><div><p class="kicker">MEDIA KIT / XNULINUX x86_64</p><h2>XNU for the PC.</h2><p>Independent open-source research into XNU and Darwin on Intel and AMD PCs: existing Linux hosts and a possible dedicated dual-kernel system.</p><p><a class="button" href="/media/xnulinux-press-kit.zip" download>Download press kit ↓</a> <a class="button secondary" href="/media/fact-sheet.txt">Read fact sheet</a></p></div><img src="/media/social.png" alt="XNULINUX project title artwork" width="1200" height="630"></section><section class="section"><h2>In the press</h2><article class="panel"><p class="kicker">THE REGISTER / DECEMBER 3, 2026</p><h3><a href="https://www.theregister.com/applications/2026/12/03/xnu-linux-macos-running-under-arm64-linux/5313707">XNU Linux: macOS running under Arm64 Linux</a></h3><p>By Liam Proven. Coverage of the original ARM64 project, with a mention of XNULINUX x86_64 and a direct link to its GitHub repository.</p></article></section><section class="section"><h2>Suggested project description</h2><div class="panel"><p>XNULINUX x86_64 is an independent experimental open-source project exploring how Apple's XNU kernel and compatible Darwin software could run on standard Intel and AMD PCs through a versioned Linux-hosted FKI interface and a planned dedicated GNU GRUB package containing Linux and XNU. It is derived from the original AFK-surf/xnulinux project. The effort aims to reuse Linux hardware infrastructure rather than require conventional Mac hardware emulation or a traditional Hackintosh installation. Its design goals include physical CPU execution, hardware-accelerated graphics, maximum practical measured performance and a compact, stable implementation supported by cross-vendor regression testing.</p><p>It is a research project, not a finished macOS compatibility layer or installable operating system. The two development targets are XNULINUX Hosted on an existing Linux system and XNU Fusion as a possible dedicated Linux/FKI/XNU boot package. The immediate engineering priority is AFK-style hosted functionality on x86_64. Both follow AFK-surf: Linux retains PC hardware and drivers, FKI connects the separate XNU kernel, and Darwin provides the user environment. This reuses mature drivers, avoids unnecessary kernel changes and keeps the GPL/APSL component boundary explicit; actual distribution rights still require review. The possible Fusion package would use standard GNU GRUB to boot Linux before XNU. Earlier XNU-only QEMU boots remain diagnostic evidence for kernel and userspace regressions, not an installation route or a physical product target. Full hosted execution and distribution remain unqualified. Historical source reproduction, functional Intel/AMD work and hosted integration are separate tracks.</p></div></section><section class="section"><h2>What has been demonstrated?</h2><p>At CP627, an owned Darwin PID 1 fixture completed ordinary standalone execution under Intel-model emulation on both development hosts. Native Ryzen KVM component checks are distinct from full AMD boot. The historical reference inventory is {n:,} of {total:,} regenerated inputs at {checkpoint_label(mcp)}; the current desktop roadmap is separate.</p><p>For current full AMD, hosted, clean-build and runtime qualification, consult the manifest and qualification matrix. The CP627 result is not Apple launchd or macOS application execution. Consult the current <a href="/status/">status</a> and <a href="{REPO}/blob/main/{e(report)}">research report</a> before publication.</p></section><section class="section"><h2>Media assets</h2><div class="tiles"><article><img class="asset-logo" src="/logo.svg" alt="XNULINUX mascot"><h3>Project mascot</h3><p>Original SVG from the x86_64 repository.</p><a href="/logo.svg" download>SVG ↓</a></article><article><img class="asset-image" src="/media/social.png" alt="XNULINUX social artwork" loading="lazy"><h3>Project artwork</h3><p>1200 × 630 PNG, for editorial coverage.</p><a href="/media/social.png" download>PNG ↓</a></article><article><p class="kicker">TEXT</p><h3>Fact sheet</h3><p>Project description, evidence, attribution and source links.</p><a href="/media/fact-sheet.txt" download>TXT ↓</a></article></div><p class="fine">Use artwork to identify the project in editorial coverage; retain attribution and consult upstream notices. No screenshots of a working macOS desktop are supplied.</p></section><section class="section"><h2>Project contact &amp; attribution</h2><p>Project owner: Mikorist (GitHub: <a href="https://github.com/mikorist">@mikorist</a>). For project inquiries, use the <a href="{REPO}">official x86_64 repository</a> or its public issue tracker for technical questions. Upstream: <a href="https://github.com/AFK-surf/xnulinux">AFK-surf/xnulinux</a>. Independent project; not affiliated with Apple Inc.</p></section>'''+source_note()
-privacy=intro('Privacy','Analytics are optional. You decide.')+'<h2>Optional website analytics</h2><p>This site uses Google Analytics 4 (GA4) to measure visits, traffic sources and general usage only if you allow analytics. Google may process usage and device/browser information, online identifiers and request metadata. The Google tag is not loaded until you opt in. Advertising personalization and Google signals are disabled in the site configuration.</p><p>Analytics cookies are scoped to this project subdomain and configured to expire after 180 days without automatic extension. Your choice is stored locally for up to 180 days. You can decline or withdraw consent at any time using the Analytics settings button below or in the footer. Withdrawing stops future collection from this browser and removes this site’s analytics cookies; it does not erase data already collected by Google.</p><p><button class="analytics-choice" type="button" data-analytics-settings hidden>Analytics settings</button></p><p><a href="https://policies.google.com/privacy">Google Privacy Policy</a> · <a href="https://policies.google.com/technologies/partner-sites">How Google uses information from sites that use its services</a></p><h2>Essential operation</h2><p>Theme preference and analytics choice are stored locally in the browser. Hosting and Cloudflare may process ordinary request metadata, including IP addresses, for operation and security. External links lead to services governed by their own privacy policies.</p><p>For privacy questions, contact the maintainer via <a href="https://mikorist.com/">Mikorist</a>.</p>'
+press=intro('Press & media','Project facts, artwork and links to the evidence. Please read the scope before writing the headline.')+f'''<section class="press-hero"><div><p class="kicker">MEDIA KIT / XNULINUX x86_64</p><h2>XNU for the PC.</h2><p>Independent open-source research into XNU and Darwin on Intel and AMD PCs: an existing Linux host and a dedicated dual-kernel PC.</p><p><a class="button" href="/media/xnulinux-press-kit.zip" download>Download press kit ↓</a> <a class="button secondary" href="/media/fact-sheet.txt">Read fact sheet</a></p></div><img src="/media/social.png" alt="XNULINUX project title artwork" width="1200" height="630"></section><section class="section"><h2>In the press</h2><article class="panel"><p class="kicker">THE REGISTER / DECEMBER 3, 2026</p><h3><a href="https://www.theregister.com/applications/2026/12/03/xnu-linux-macos-running-under-arm64-linux/5313707">XNU Linux: macOS running under Arm64 Linux</a></h3><p>By Liam Proven. Coverage of the original ARM64 project, with a mention of XNULINUX x86_64 and a direct link to its GitHub repository.</p></article></section><section class="section"><h2>Project description</h2><p>XNULINUX x86_64 adapts the open XNU kernel to Intel and AMD PCs. XNU Fusion targets a stock Liquorix system booted by GNU GRUB. XNULINUX Hosted targets an existing Linux installation. Both use the same Monterey XNU core. Linux supplies physical drivers and host services through FKI. Earlier standalone QEMU results have their own test scope.</p><p>The project is derived from AFK-surf/xnulinux. It distributes reviewed open infrastructure and excludes proprietary Apple software, including Recovery and macOS system volumes. <a href="/licensing/">Read the distribution policy</a>.</p></section><section class="section"><h2>Media assets</h2><div class="tiles"><article><img class="asset-logo" src="/logo.svg" alt="XNULINUX mascot"><h3>Project mascot</h3><p>Original SVG from the x86_64 repository.</p><a href="/logo.svg" download>SVG ↓</a></article><article><img class="asset-image" src="/media/social.png" alt="XNULINUX social artwork" loading="lazy"><h3>Project artwork</h3><p>1200 × 630 PNG, for editorial coverage.</p><a href="/media/social.png" download>PNG ↓</a></article><article><p class="kicker">TEXT</p><h3>Fact sheet</h3><p>Project description, evidence, attribution and source links.</p><a href="/media/fact-sheet.txt" download>TXT ↓</a></article></div><p class="fine">Use artwork to identify the project in editorial coverage; retain attribution and consult upstream notices. No screenshots of a working macOS desktop are supplied.</p></section><section class="section"><h2>Project contact &amp; attribution</h2><p>Project owner: Mikorist (GitHub: <a href="https://github.com/mikorist">@mikorist</a>). For project inquiries, use the <a href="{REPO}">official x86_64 repository</a> or its public issue tracker for technical questions. Upstream: <a href="https://github.com/AFK-surf/xnulinux">AFK-surf/xnulinux</a>. Independent project; not affiliated with Apple Inc.</p></section>'''+source_note()
+privacy=intro('Privacy','Analytics are optional. You decide.')+'<h2>Optional website analytics</h2><p>This site uses Google Analytics 4 (GA4) to measure visits, traffic sources and general usage only if you allow analytics. Google may process usage and device/browser information, online identifiers and request metadata. The Google tag is not loaded until you opt in. Advertising personalization and Google signals are disabled in the site configuration.</p><p>Analytics cookies are scoped to this project subdomain and configured to expire after 180 days without automatic extension. Your choice is stored locally for up to 180 days. You can decline or withdraw consent at any time using the Analytics settings button below or in the footer. Withdrawing stops future Google Analytics collection from this browser and removes this site’s GA4 cookies. It does not erase data already collected by Google.</p><p><button class="analytics-choice" type="button" data-analytics-settings hidden>Analytics settings</button></p><p><a href="https://policies.google.com/privacy">Google Privacy Policy</a> · <a href="https://policies.google.com/technologies/partner-sites">How Google uses information from sites that use its services</a></p><h2>Essential operation</h2><p>Theme preference and analytics choice are stored locally in the browser. Hosting and Cloudflare may process ordinary request metadata, including IP addresses, for operation and security. Cloudflare can add a separate browser timing beacon at the hosting layer. This preference controls the project’s GA4 tag. External links lead to services governed by their own privacy policies.</p><p>For privacy questions, contact the maintainer via <a href="https://mikorist.com/">Mikorist</a>.</p>'
 if not analytics_id:
-    privacy=intro('Privacy','This website is intentionally lightweight.')+'<p>Analytics are disabled in this build. Theme preference may be stored locally. Hosting providers may process ordinary request metadata for operation and security. External links lead to services with their own privacy policies.</p>'
-custom={'':('Home','XNU for the PC. Independent x86_64 kernel research.',home),'status':('Development status','Public evidence and qualification gates.',status),'research':('Research & evidence','Traceable research, tests and evidence.',research),'changelog':('Changelog','Published reproduction milestones.',changelog),'devlog':('Development log','Public research checkpoints.',devlog),'press':('Press & media','Press kit, project facts and media assets.',press),'privacy':('Privacy','Site privacy information.',privacy)}
-nav=[('','Home'),('architecture','Architecture'),('status','Status'),('performance','Performance'),('hardware','Hardware'),('research','Research'),('docs','Docs'),('handbook','AI Handbook'),('downloads','Downloads'),('licensing','Licensing'),('community','Community'),('press','Press')]
+    privacy=intro('Privacy','This website is intentionally lightweight.')+'<p>Google Analytics is disabled in this build. Theme preference may be stored locally. Hosting providers may process ordinary request metadata for operation and security. Cloudflare can add a separate browser timing beacon at the hosting layer. External links lead to services with their own privacy policies.</p>'
+custom={'':('Home','XNU for the PC. Independent x86_64 kernel research.',home),'status':('Current Status','Public evidence and qualification gates.',status),'research':('Research & evidence','Traceable research, tests and evidence.',research),'changelog':('Changelog','Published reproduction milestones.',changelog),'devlog':('Development log','Public research checkpoints.',devlog),'press':('Press & media','Press kit, project facts and media assets.',press),'privacy':('Privacy','Site privacy information.',privacy)}
+nav=[('','Home'),('architecture','Architecture'),('status','Current Status'),('performance','Performance'),('hardware','Hardware'),('research','Research'),('docs','Docs'),('handbook','AI Handbook'),('downloads','Downloads'),('licensing','Licensing'),('community','Community'),('press','Press')]
 class Plain(HTMLParser):
     def __init__(self):super().__init__();self.words=[]
     def handle_data(self,s):self.words.append(s)
 def plain(s):
     p=Plain();p.feed(s);return ' '.join(' '.join(p.words).split())
-for file in (SRC/'templates').glob('*/index.html'):
-    slug=file.parent.name
+for name, data in site_inputs.items():
+    if not name.startswith('templates/') or not name.endswith('/index.html'):
+        continue
+    slug = name.split('/')[1]
     if slug in custom:continue
-    old=file.read_text()
+    old = data.decode('utf-8')
     b=re.search(r'<main>(.*?)</main>',old,re.S)[1]
     t=re.search(r'<title>(.*?) \|',old)[1]
     title=re.search(r'<h1>(.*?)</h1>',b)[1]
@@ -212,7 +298,7 @@ def performance_page():
     if cp < 1015:
         return body+'<p class="panel">The reviewed performance dataset is not yet present in the published kernel snapshot. This page will display it only after the public source is available.</p>'+source_note()
     for name,expected in BENCHMARK_HASHES.items():
-        raw,_=request(PUBLIC_RAW+gh["sha"]+"/"+BENCHMARK_PATH+name,limit=256000)
+        raw=read_file(gh["sha"],BENCHMARK_PATH+name,limit=256000)
         if hashlib.sha256(raw).hexdigest()!=expected:raise ValueError("unreviewed benchmark asset: "+name)
         if name.endswith(".svg"):ET.fromstring(raw)
         benchmark_assets[name]=raw
@@ -243,27 +329,42 @@ custom["devlog"]=(t,desc,body+f'<section class="section"><h2>Research activity</
 
 doc_items=[('PUBLIC SOURCE',title,'/docs/read/'+slug+'/',path) for slug,title,path in catalog]
 custom['docs']=('Documentation','Read published XNULINUX documents on the project website.',intro('Documentation','Read the source documentation here, or follow the link to the exact GitHub commit. If you want the engineering story rather than a reference manual, start with the monograph.')+tiles(doc_items)+source_note())
-t,desc,b=custom['about']
-custom['about']=(t,desc,b+'<h2>Design principles</h2><p><strong>Adapt XNU to the PC, not the PC to the Mac.</strong></p><p>Software freedom is an architectural requirement.</p><p>In hosted mode Linux remains the owner of physical hardware. XNU-only QEMU tests remain diagnostic evidence. The intended product runs XNU on the same Intel or AMD processor, without mandatory CPU instruction emulation or a conventional virtual machine. Hardware-accelerated graphics through qualified Linux infrastructure is a long-term goal.</p><p>We aim for maximum practical performance with a compact, maintainable implementation, minimal avoidable overhead and stable operation. Performance and footprint must be measured on comparable physical hardware; bugs found during development inform focused fixes and regression tests. Lossless distribution compression is a separate packaging concern.</p><p>Open-source provenance is equally important: restore verified attribution, replace inadequately licensed components, implement required missing capabilities independently, or remove unnecessary code after review. Unresolved rights remain a release blocker. See the <a href="/licensing/">source remediation policy</a>.</p><p>These are engineering objectives, not claims of current hardware acceleration or a completed product. '+link("docs/project-philosophy.md","Read the project philosophy")+'</p>')
 t,desc,b=custom['architecture']
-custom['architecture']=(t,desc,b+parallel_boot()+shared_architecture_figures()+'<section class="section"><h2>Architecture under review</h2><p><strong>Adapt XNU to the PC, not the PC to the Mac.</strong> Software freedom is an architectural requirement.</p><p><a href="/status/">Current hosted component evidence and qualification →</a></p><p>The upstream ARM64 FKI gives us something to study, not an x86_64 ABI we can declare correct by renaming it. A shared semantic host-service boundary and architecture-specific adapters are research objectives. The x86 address-space and execution model is still under evaluation; Linux ownership and host integrity remain mandatory. Existing hosted component results do not establish complete hosted XNU execution.</p><p>The first hosted functional milestone is a controlled project-owned Darwin program in a qualified hosted context, before headless runtime, basic desktop, accelerated desktop or seamless applications.</p><p>In hosted mode Linux initializes and owns the physical devices. The intended Desktop presentation can be a primary full-screen session after Linux starts, without a separate kernel for each application. Headless and Seamless share the same runtime. Real GPU acceleration through qualified Linux graphics backends is the long-term goal; software rendering remains useful for bring-up and fallback.</p><p>Use the host services that already work. Avoid needless copying and translation, measure the cost, and do not trade isolation, correctness or recovery for a nicer benchmark. A working Linux GPU driver is useful. It does not magically implement a macOS graphics API.</p><p><a href="/docs/read/architecture/">Read the published architecture and evidence →</a></p></section>')
+custom['architecture']=(t,desc,b+parallel_boot()+shared_architecture_figures()+
+    '<section class="section"><h2>Runtime ownership</h2><p>Linux must keep write protection and its page-table '
+    'and exception state intact while a CPU runs XNU. The current bootstrap mappings extend outside the memory '
+    'Linux has lent. The offline plan describes the permitted regions. Installing them, recalling the CPU and '
+    'returning every page still require a qualified execution interface.</p>'
+    '<p><a href="/status/">Current execution evidence</a> · '
+    '<a href="/docs/read/architecture/">Published architecture reference</a></p></section>')
 t,desc,b=custom['press']
 custom['press']=(t,desc,b+'<section class="section"><h2>Architecture diagram</h2><figure class="architecture-figure shared-figure"><img src="/media/shared-deployment-paths.svg" alt="Proposed Hosted and Fusion startup paths"><figcaption>Candidate architecture. <a href="/media/shared-deployment-paths.svg" download>Download SVG ↓</a></figcaption></figure><figure class="architecture-figure shared-figure"><img src="/media/shared-component-provenance.svg" alt="Shared component provenance"><figcaption>Upstream reuse and retained components. <a href="/media/shared-component-provenance.svg" download>Download SVG ↓</a></figcaption></figure></section>')
-for slug,path,label in [('hardware','docs/hardware-compatibility.md','Current public hardware evidence'),('roadmap','docs/roadmap.md','Current public roadmap'),('build','tests/README.md','Current test documentation'),('downloads','docs/maintainers/distribution-plan.md','Current distribution gates')]:
-    t,desc,b=custom[slug]
-    custom[slug]=(t,desc,b+'<p class="source-note">'+link(path,label)+'</p>')
-custom['hardware']=('Hardware','Intel, AMD and version-specific qualification.',intro('Intel and AMD development lanes','One instruction-set family does not mean one machine. Intel and AMD have their own contracts; neither gets a free pass.')+tiles([('HISTORICAL / CP627','Intel-model standalone PID 1','/docs/read/qualification/','Ordinary standalone Intel-model emulation on both development hosts; not physical XNU execution or hosted XNU.'),('HISTORICAL / CP460','Native Ryzen KVM components','/docs/read/hardware/','Strict component checks on two Linux guest kernels. Not complete AMD boot.')])+'<p><a href="/status/">Current vendor evidence and full qualification matrix →</a></p><section class="section"><h2>Version targets</h2>'+tiles(target_items())+'</section><p class="source-note">'+link('docs/hardware-compatibility.md','Current hardware evidence')+' · '+link('docs/version-targets.md','Version targets')+'</p>')
-custom['roadmap']=('Roadmap','Published engineering priorities and qualification gates.',intro('Qualification before distribution','What we need to solve next, and why. The order follows technical dependencies, not a release calendar.')+parallel_boot()+'<p><a href="/architecture/">The product architecture</a> · <a href="/status/">Three development tracks and qualification gates</a></p>'+f'<div class="panel"><p class="kicker">NEXT PUBLISHED STEP / {current_public_id}</p><p>{e(d.get("next","See public roadmap"))}</p><p>{link("docs/roadmap.md","Read the full current roadmap")}</p></div><p>As the functional stages mature, qualify physical CPU and GPU execution, measure performance and resource footprint, and retain focused cross-vendor regression tests. Compactness and lossless distribution packaging must not compromise stability or diagnostics. These objectives do not delay the first hosted Darwin program.</p>'+source_note())
+t,desc,b=custom['hardware']
+custom['hardware']=(t,desc,b+physical_hardware()+
+    '<section class="section"><h2>Standalone and guest tests</h2>'+historical_matrix()+
+    '<p>'+link('docs/hardware-compatibility.md','Hardware evidence and per-machine limits')+'</p></section>'
+    '<section class="section"><h2>Version targets</h2>'+tiles(target_items())+'</section>')
+t,desc,b=custom['roadmap']
+custom['roadmap']=(t,desc,b+'<h2>Next engineering step</h2><p>'+e(d.get("next","See the published roadmap."))+
+    '</p><p>'+link('docs/roadmap.md','Full roadmap and dependencies')+'</p>'+source_note())
 for slug,(t,desc,b) in list(custom.items()):
     if slug.startswith('docs/read/'):continue
     for path,url in doc_routes.items():
         b=b.replace(REPO+'/blob/main/'+path,url)
     custom[slug]=(t,desc,b)
-t,desc,b=custom['licensing']
-custom['licensing']=(t,desc,b+f'<div class="panel next-step"><span class="kicker">PUBLIC SOURCE LICENSE CLEARANCE / {current_public_id}</span><p>{gate("source_license_clearance")} <a href="/status/">Current qualification and release boundaries →</a></p><p class="fine">The status reflects the published manifest. A scoped result does not by itself authorize redistribution.</p></div>'+source_note())
+policy_key='docs/read/software-policy'
+if policy_key in mirrors:
+    title,description,body=mirrors[policy_key]
+    custom['licensing']=(title,description,body+
+        '<section class="section"><h2>Release and artwork terms</h2><p>'+
+        link('docs/maintainers/distribution-plan.md','Release requirements')+
+        ' · <a href="/credits/">Component credits</a> · '
+        '<a href="https://github.com/mikorist/xnulinux-website/blob/main/ASSETS.md">Website artwork notices</a></p></section>'+source_note())
 for slug in ("", "docs", "build"):
     title,description,body=custom[slug]
-    custom[slug]=(title,description,body+'<section class="section"><h2>AI Kernel Engineering Handbook</h2><p>Learn to connect an agent, inspect evidence, run a first reviewed test and preserve a reproducible result. The method is worth sharing even if the kernel never reaches every goal.</p><a class="button secondary" href="/handbook/">Read the practical handbook</a></section>')
+    custom[slug]=(title,description,body+'<section class="section"><h2>AI Kernel Engineering Handbook</h2>'
+                  '<p>Follow a real test from the first command to the evidence a second developer can check.</p>'
+                  '<a href="/handbook/">Read the handbook</a></section>')
 boot_assets={}
 boot_figures=[]
 for item in interim.get('screenshots',[]):
@@ -271,27 +372,15 @@ for item in interim.get('screenshots',[]):
     if not re.fullmatch(r'research/[A-Za-z0-9_./-]+\.png',path) or '..' in path.split('/') or not re.fullmatch(r'[a-f0-9]{64}',expected): raise ValueError('invalid boot screenshot identity')
     name=P.Path(path).name
     if name in boot_assets: raise ValueError('duplicate boot screenshot')
-    raw,_=request(PUBLIC_RAW+gh['sha']+'/'+path,limit=512000)
+    raw=read_file(gh['sha'],path,limit=512000)
     if hashlib.sha256(raw).hexdigest()!=expected or not raw.startswith(b'\x89PNG\r\n\x1a\n'): raise ValueError('boot screenshot mismatch')
     boot_assets[name]=raw
     boot_figures.append(f'<figure class="performance-figure"><a href="/media/boot/{e(name)}"><img src="/media/boot/{e(name)}" alt="{e(caption)}" loading="lazy"></a><figcaption>{e(caption)}. Original console capture.</figcaption></figure>')
 if boot_figures:
-    panel='<section class="section"><h2>One kernel, two development hosts</h2><p>Owned PID 1 under QEMU TCG, not bare-metal or original launchd. See the pinned report for scope and hashes.</p>'+boot_figures[0]+'<p>The console does not identify the CPU vendor. One representative capture is shown; the original captures and recorded Intel/AMD configurations remain in the <a href="'+e(REPO+'/blob/'+gh['sha']+'/'+d.get('desktop_progress',{}).get('index',report))+'">boot evidence report</a>.</p></section>'
-    for slug in ('hardware','research','docs/read/latest'):
+    panel='<section class="section"><h2>Earlier standalone boot</h2><p>Owned PID 1 under QEMU TCG, not bare-metal or original launchd. See the pinned report for scope and hashes.</p>'+boot_figures[0]+'<p>The console does not identify the CPU vendor. One representative capture is shown; the original captures and recorded Intel/AMD configurations remain in the <a href="'+e(REPO+'/blob/'+gh['sha']+'/'+d.get('desktop_progress',{}).get('index',report))+'">boot evidence report</a>.</p></section>'
+    for slug in ('hardware','research'):
         if slug in custom:
             title,description,body=custom[slug];custom[slug]=(title,description,body+panel)
-if d.get('desktop_progress'):
-    for slug in ('architecture','hardware','docs','handbook','about','build','faq','downloads'):
-        title,description,body=custom[slug]
-        # Insert immediately following the existing introduction where available.
-        close=body.find('</header>')
-        context=desktop_context()
-        if close>=0: body=body[:close+9]+context+body[close+9:]
-        else: body=context+body
-        custom[slug]=(title,description,body)
-    title,description,body=custom['roadmap']
-    close=body.find('</header>')+9
-    custom['roadmap']=(title,description,body[:close]+desktop_metric()+body[close:])
 title,description,body=custom['handbook']
 custom['handbook']=(title,description,body+'<section class="section"><h2>Exercise: an allocation passes, a pin times out</h2><p>Keep the initial failure. Add markers immediately before and after the allocator, shared VMA access and long-term pin. Run a bounded instrumented guest and preserve both serial logs and exit receipts. A missing return marker localizes a call boundary, not the underlying cause. A forced stop does not demonstrate clean teardown. Never weaken Linux memory protections to turn a timeout into a pass.</p><p>'+link('research/2026-12/dp361-interim/reports/2026-12-05-xnu-fusion-memory-context.md','DP361 results 11-20')+'</p></section>')
 title,description,body=custom['handbook']
@@ -307,16 +396,11 @@ custom['handbook']=(title,description,body+'<section class="section"><h2>Exercis
 title,description,body=custom['handbook']
 custom['handbook']=(title,description,body+'<section class="section"><h2>Exercise: the compiler flag is not the instruction</h2><p>Pin the compiler and actual object. Compare generated constructor attributes with an ordinary function, then inspect instructions and relocations. Trace the missing attribute to the source condition. Rebuild the affected compiler unit in an isolated candidate and check explicit keep and extern overrides. Check the original late-const write and lockdown boundary separately. A link, offline rebase, host objtool and foreign runtime are different evidence.</p><p>'+link('research/2026-12/dp361-interim/reports/2026-12-06-xnu-fusion-building-the-kernel.md','DP361 results 61-70')+'</p></section>')
 
-
-
-
-
+title,description,body=custom['handbook']
+custom['handbook']=(title,description,body+'<section class="section"><h2>Exercise: an unwind row is not an entry permit</h2><p>Pin actual linked instructions, verify reconstructed bytes and external branch destinations. Keep undefined ORC gaps and check callback ownership separately. The sort runs in a host process.</p><p>'+link('research/2026-12/dp361-interim/reports/2026-12-06-xnu-fusion-the-bootstrap-boundary.md','DP361 results 71-80')+'</p></section>')
 
 title,description,body=custom['handbook']
-custom['handbook']=(title,description,body+'<section class="section"><h2>Exercise: an unwind row is not an entry permit</h2><p>Pin actual linked instructions, verify reconstructed bytes and external branch destinations. Keep undefined ORC gaps and check callback ownership separately. A userspace sort is not kernel startup. </p><p>'+link('research/2026-12/dp361-interim/reports/2026-12-06-xnu-fusion-the-bootstrap-boundary.md','DP361 results 71-80')+'</p></section>')
-
-title,description,body=custom['handbook']
-custom['handbook']=(title,description,body+'<section class="section"><h2>Exercise: distinguish a link from a return</h2><p>Keep a known-good baseline, original refusal controls, exact build identity, and independent runtime evidence. Preserve implementation and review provenance. A successful checked entry is not an entire operating system boot.</p><p>'+link('research/2026-12/dp361-interim/reports/2026-12-08-xnu-fusion-the-first-bootstrap-return.md','DP361 extraordinary results 81-87')+'</p></section>')
+custom['handbook']=(title,description,body+'<section class="section"><h2>Exercise: distinguish a link from a return</h2><p>Keep a known-good baseline, original refusal controls, exact build identity, and independent runtime evidence. Preserve implementation and review provenance. A checked entry demonstrates that particular return path.</p><p>'+link('research/2026-12/dp361-interim/reports/2026-12-08-xnu-fusion-the-first-bootstrap-return.md','DP361 extraordinary results 81-87')+'</p></section>')
 
 title,description,body=custom['handbook']
 custom['handbook']=(title,description,body+'<section class="section"><h2>Exercise: a module build is not an execution test</h2><p>Keep candidate and integrated source identities separate. Preserve actual MODPOST output, distinguish cloud and local targets, and retain the failing input before correcting a data contract. A clean module build does not qualify the kernel lifecycle.</p><p>'+link('research/2026-12/dp361-interim/reports/2026-12-09-shared-monterey-module-integration.md','DP361 results 88-90')+'</p></section>')
@@ -324,14 +408,14 @@ custom['handbook']=(title,description,body+'<section class="section"><h2>Exercis
 title,description,body=custom['handbook']
 custom['handbook']=(title,description,body+'<section class="section"><h2>Exercise: a retained build is not a fresh build</h2><p>Compare the candidate manifest with the actual files, and distinguish a reduced build stage from the original source tree. Reconcile changed header consumers before a new link; retain failed attempts and warning policy. Verify the real target artifacts, not just their import names. Keep standalone regression, hosted execution and clean-source reconstruction separate.</p><p>'+link('research/2026-12/dp361-interim/reports/2026-12-10-first-complete-shared-monterey-build.md','December 10 shared Monterey build')+'</p></section>')
 
-asset_version=hashlib.sha256((SRC/'assets'/'style.css').read_bytes()+(SRC/'assets'/'site.js').read_bytes()).hexdigest()[:12]
+asset_version=hashlib.sha256(site_inputs['assets/style.css']+site_inputs['assets/site.js']).hexdigest()[:12]
 
 # Search metadata is separate from visible page/navigation labels.
 SEO = {
     'handbook': ('AI Kernel Engineering Handbook', 'Learn practical AI-assisted kernel development: workspace setup, MCP, first prompts, evidence, tests, independent review and reproducible handoffs.'),
     '': (
         'XNULINUX x86_64 | XNU and Darwin on Intel & AMD PCs',
-        'Open-source research into XNU and Darwin on Intel and AMD PCs: existing Linux hosts and a possible dedicated dual-kernel system. Neither target is complete.',
+        'Open-source research into XNU and Darwin on Intel and AMD PCs: existing Linux hosts and a dedicated dual-kernel system. Neither target is complete.',
     ),
     'status': (
         'Development status and qualification',
@@ -382,8 +466,8 @@ SEO = {
         'Check whether public XNULINUX experimental packages are available, what can be tested now and which release qualification gates remain.',
     ),
     'licensing': (
-        'Open-source licensing and provenance',
-        'Learn how XNULINUX reviews source provenance, replaces restricted dependencies and separates licensing clearance from technical qualification.',
+        'Software licensing and distribution',
+        'What XNULINUX distributes, why proprietary Apple software stays outside its packages, and how component licenses apply.',
     ),
     'roadmap': (
         'Development roadmap and milestones',
@@ -392,6 +476,10 @@ SEO = {
     'docs': (
         'Technical documentation',
         'Read XNULINUX technical documentation on architecture, hardware, testing, build reproduction, licensing and published research evidence.',
+    ),
+    'docs/read/software-policy': (
+        'Software distribution policy reference',
+        'Read the public distribution policy for XNULINUX, including source provenance, Apple software supplied by users and terms for open Darwin components.',
     ),
     'about': (
         'About the XNULINUX project',
@@ -468,7 +556,7 @@ def seo_meta(slug,title,desc):
     return (title if not slug else title+" | XNULINUX x86_64"),desc
 
 def seo_schema():
-    return {"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":BASE+"/#website","name":"XNULINUX x86_64","url":BASE+"/","description":SEO[""][1],"inLanguage":"en","sameAs":[REPO],"about":{"@id":BASE+"/#source"}},{"@type":"SoftwareSourceCode","@id":BASE+"/#source","name":"XNULINUX x86_64","description":SEO[""][1],"url":BASE+"/","codeRepository":REPO,"runtimePlatform":"x86_64 PC (experimental Linux/FKI hosted research)","keywords":"XNU, Darwin, Linux, Intel, AMD, x86_64, macOS compatibility, kernel research"}]}
+    return {"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":BASE+"/#website","name":"XNULINUX x86_64","url":BASE+"/","description":SEO[""][1],"inLanguage":"en","sameAs":[REPO],"about":{"@id":BASE+"/#source"}},{"@type":"SoftwareSourceCode","@id":BASE+"/#source","name":"XNULINUX x86_64","description":SEO[""][1],"url":BASE+"/","codeRepository":REPO,"runtimePlatform":"x86_64 PC (experimental Fusion, Hosted and standalone research)","keywords":"XNU, Darwin, Linux, Intel, AMD, x86_64, macOS compatibility, kernel research"}]}
 
 # Track significant main-content changes, not sync time or pinned-link churn.
 def seo_content_hash(body):
@@ -503,16 +591,24 @@ def render(slug,title,desc,body):
     url=BASE+'/'+(slug+'/' if slug else '')
     title,desc=seo_meta(slug,title,desc)
     navhtml=''.join(f'<a href="/{s+"/" if s else ""}"'+(' aria-current="page"' if s==slug else '')+f'>{e(t)}</a>' for s,t in nav)
-    return f'''<!doctype html><html lang="en" data-theme="dark" data-analytics-id="{e(analytics_id)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark light"><meta name="theme-color" content="#0a1118"><title>{e(title)}</title><meta name="description" content="{e(desc)}"><link rel="canonical" href="{url}"><link rel="icon" href="/logo.svg" type="image/svg+xml"><link rel="stylesheet" href="/style.css?v={asset_version}"><link rel="alternate" type="application/rss+xml" title="XNULINUX research" href="/rss.xml"><link rel="alternate" type="application/atom+xml" title="XNULINUX research" href="/atom.xml"><meta property="og:type" content="website"><meta property="og:locale" content="en_US"><meta property="og:site_name" content="XNULINUX x86_64"><meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(desc)}"><meta property="og:url" content="{url}"><meta property="og:image" content="{BASE}/media/social.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="XNULINUX x86_64 project artwork"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="{e(title)}"><meta name="twitter:description" content="{e(desc)}"><meta name="twitter:image" content="{BASE}/media/social.png"><meta name="twitter:image:alt" content="XNULINUX x86_64 project artwork"><script src="/site.js?v={asset_version}" defer></script><script type="application/ld+json">{json.dumps(seo_schema())}</script></head><body><a class="skip" href="#main">Skip to content</a><header class="site-header"><div class="wrap"><div class="headerline"><a class="brand" href="/"><img src="/logo.svg" alt="" width="44" height="44"><span>XNULINUX <small>x86_64</small></span></a><div class="header-actions"><div class="search"><input type="search" id="q" aria-label="Search website" placeholder="Search site…"><div id="results" aria-live="polite" hidden></div></div><button class="theme-toggle" id="theme" aria-label="Switch color theme" title="Switch color theme">◐</button><a class="github" href="{REPO}">GitHub ↗</a></div></div><button type="button" id="nav-toggle" class="nav-toggle" aria-expanded="false" aria-controls="site-nav" hidden><span aria-hidden="true">☰</span> Menu</button><nav id="site-nav" aria-label="Main navigation">{navhtml}</nav></div></header><section id="analytics-notice" class="analytics-notice" aria-label="Analytics preferences" hidden><div class="wrap analytics-inner"><div><strong>Optional analytics</strong><p>Allow Google Analytics to help us understand how this site is used? <a href="/privacy/">Privacy details</a>.</p></div><div class="analytics-actions"><button type="button" class="analytics-choice" id="analytics-reject">Decline</button><button type="button" class="analytics-choice" id="analytics-accept">Allow analytics</button></div></div></section><main id="main" class="wrap">{body}</main><footer><div class="wrap"><div class="footer-grid"><div><a class="brand" href="/"><img src="/logo.svg" alt="" width="44" height="44"><span>XNULINUX <small>x86_64</small></span></a><p>Independent experimental research.<br>Adapt XNU to the PC, not the PC to the Mac.</p><p>GNU&#39;s Not Unix. XNU&#39;s Not Unix.<br>XNU is not Linux. Hence XNULINUX.<br><strong>🐃 Paranoia is a feature.</strong></p></div><div><h3>Project</h3><a href="/about/">About</a><a href="/roadmap/">Roadmap</a><a href="/hardware/">Hardware</a><a href="/downloads/">Downloads</a></div><div><h3>Development</h3><a href="/build/">Build &amp; test</a><a href="/handbook/">AI Handbook</a><a href="/research/">Research</a><a href="/performance/">Performance &amp; Latency</a><a href="/changelog/">Changelog</a><a href="/devlog/">Devlog</a><a href="/rss.xml">RSS feed</a><a href="/atom.xml">Atom feed</a></div><div><h3>Information</h3><a href="/press/">Press &amp; media</a><a href="/faq/">FAQ</a><a href="/licensing/">Licensing</a><a href="/credits/">Credits &amp; attribution</a><a href="/privacy/">Privacy</a><button type="button" class="analytics-settings" data-analytics-settings hidden>Analytics settings</button><a href="https://github.com/mikorist/xnulinux-website">Website source ↗</a></div></div><div class="donation"><p>Donations made to support XNULINUX go back into the project. Use the existing <a href="https://diyaudio.rs/">diyAudio.rs</a> donation button. Thank you!</p><a class="donate-button" href="https://www.paypal.com/cgi-bin/webscr?cmd=_s-xclick&amp;hosted_button_id=AEXH39XRNHZQ2&amp;currency_code=EUR" rel="noopener noreferrer"><span class="paypal-mark" aria-hidden="true">P</span> Donate via PayPal</a></div><p class="fine" style="margin:16px 0;text-align:center"><em>If you’re in a hurry, remember: The compiler may ignore copyright. We don't.</em></p><div class="footer-bottom"><span>Hosted by <a href="https://mikorist.com">Mikorist</a>. Not affiliated with Apple Inc.</span><span>Public research {current_public_id} · <a href="{REPO}">Source ↗</a></span></div></div></footer></body></html>'''
+    return f'''<!doctype html><html lang="en" data-theme="dark" data-analytics-id="{e(analytics_id)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark light"><meta name="theme-color" content="#0a1118"><title>{e(title)}</title><meta name="description" content="{e(desc)}"><link rel="canonical" href="{url}"><link rel="icon" href="/logo.svg" type="image/svg+xml"><link rel="stylesheet" href="/style.css?v={asset_version}"><link rel="alternate" type="application/rss+xml" title="XNULINUX research" href="/rss.xml"><link rel="alternate" type="application/atom+xml" title="XNULINUX research" href="/atom.xml"><meta property="og:type" content="website"><meta property="og:locale" content="en_US"><meta property="og:site_name" content="XNULINUX x86_64"><meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(desc)}"><meta property="og:url" content="{url}"><meta property="og:image" content="{BASE}/media/social.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="XNULINUX x86_64 project artwork"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="{e(title)}"><meta name="twitter:description" content="{e(desc)}"><meta name="twitter:image" content="{BASE}/media/social.png"><meta name="twitter:image:alt" content="XNULINUX x86_64 project artwork"><script src="/site.js?v={asset_version}" defer></script><script type="application/ld+json">{json.dumps(seo_schema())}</script></head><body><a class="skip" href="#main">Skip to content</a><header class="site-header"><div class="wrap"><div class="headerline"><a class="brand" href="/"><img src="/logo.svg" alt="" width="44" height="44"><span>XNULINUX <small>x86_64</small></span></a><button type="button" id="nav-toggle" class="nav-toggle" aria-expanded="false" aria-controls="site-nav" hidden><span aria-hidden="true">☰</span> Menu</button><div class="header-actions"><div class="search"><input type="search" id="q" aria-controls="results" aria-label="Search website" placeholder="Search site…"><div id="results" aria-live="polite" hidden></div></div><button class="theme-toggle" id="theme" aria-label="Switch color theme" title="Switch color theme">◐</button><a class="github" href="{REPO}">GitHub ↗</a></div></div><nav id="site-nav" aria-label="Main navigation">{navhtml}</nav></div></header><section id="analytics-notice" class="analytics-notice" aria-label="Analytics preferences" hidden><div class="wrap analytics-inner"><div><strong>Optional analytics</strong><p>Allow Google Analytics to help us understand how this site is used? <a href="/privacy/">Privacy details</a>.</p></div><div class="analytics-actions"><button type="button" class="analytics-choice" id="analytics-reject">Decline</button><button type="button" class="analytics-choice" id="analytics-accept">Allow analytics</button></div></div></section><main id="main" class="wrap">{body}</main><footer><div class="wrap"><div class="footer-grid"><div><a class="brand" href="/"><img src="/logo.svg" alt="" width="44" height="44"><span>XNULINUX <small>x86_64</small></span></a><p>Independent experimental research.<br>Adapt XNU to the PC, not the PC to the Mac.</p><p>GNU&#39;s Not Unix. XNU&#39;s Not Unix.<br>XNU is not Linux. Hence XNULINUX.<br><strong>🐃 Paranoia is a feature.</strong></p></div><div><h3>Project</h3><a href="/about/">About</a><a href="/roadmap/">Roadmap</a><a href="/hardware/">Hardware</a><a href="/downloads/">Downloads</a></div><div><h3>Development</h3><a href="/build/">Build &amp; test</a><a href="/handbook/">AI Handbook</a><a href="/research/">Research</a><a href="/performance/">Performance &amp; Latency</a><a href="/changelog/">Changelog</a><a href="/devlog/">Devlog</a><a href="/rss.xml">RSS feed</a><a href="/atom.xml">Atom feed</a></div><div><h3>Information</h3><a href="/press/">Press &amp; media</a><a href="/faq/">FAQ</a><a href="/licensing/">Licensing</a><a href="/credits/">Credits &amp; attribution</a><a href="/privacy/">Privacy</a><button type="button" class="analytics-settings" data-analytics-settings hidden>Analytics settings</button><a href="https://github.com/mikorist/xnulinux-website">Website source ↗</a></div></div><div class="donation"><p>Donations made to support XNULINUX go back into the project. Use the existing <a href="https://diyaudio.rs/">diyAudio.rs</a> donation button. Thank you!</p><a class="donate-button" href="https://www.paypal.com/cgi-bin/webscr?cmd=_s-xclick&amp;hosted_button_id=AEXH39XRNHZQ2&amp;currency_code=EUR" rel="noopener noreferrer"><span class="paypal-mark" aria-hidden="true">P</span> Donate via PayPal</a></div><p class="fine" style="margin:16px 0;text-align:center"><em>If you’re in a hurry, remember: The compiler may ignore copyright. We don't.</em></p><div class="footer-bottom"><span>Hosted by <a href="https://mikorist.com">Mikorist</a>. Not affiliated with Apple Inc.</span><span>Public research {current_public_id} · <a href="{REPO}">Source ↗</a></span></div></div></footer></body></html>'''
+def write_zip_member(archive, name, data):
+    # Bind archive metadata to the selected source revision for reproducible kits.
+    date = dt.datetime.fromisoformat(gh["commit_date"].replace("Z", "+00:00"))
+    info = zipfile.ZipInfo(name, date.timetuple()[:6])
+    info.external_attr = 0o100644 << 16
+    archive.writestr(info, data, compress_type=zipfile.ZIP_DEFLATED)
+
+
 stage=P.Path(tempfile.mkdtemp(prefix='build-',dir=OUT))
 try:
     os.chmod(stage,0o755)
     for slug,(t,desc,b) in custom.items():
         p=stage/slug/'index.html';p.parent.mkdir(parents=True,exist_ok=True);p.write_text(render(slug,t,desc,b))
     for asset in ['logo.svg','404.html','robots.txt']:
-        shutil.copyfile(SRC/'templates'/asset,stage/asset)
+        (stage/asset).write_bytes(site_inputs['templates/'+asset])
     for asset in ['style.css','site.js']:
-        shutil.copyfile(SRC/'assets'/asset,stage/asset)
+        (stage/asset).write_bytes(site_inputs['assets/'+asset])
     (stage/'media').mkdir()
     if boot_assets:
         target=stage/'media'/'boot';target.mkdir()
@@ -522,60 +618,57 @@ try:
         target.mkdir()
         for name,raw in benchmark_assets.items():(target/name).write_bytes(raw)
 
-    shutil.copyfile(SRC/'assets'/'social.png',stage/'media'/'social.png')
-    shutil.copyfile(SRC/'assets'/'architecture.svg',stage/'media'/'architecture.svg')
-    shutil.copyfile(SRC/'assets'/'parallel-boot.svg',stage/'media'/'parallel-boot.svg')
+    (stage/'media'/'social.png').write_bytes(site_inputs['assets/social.png'])
+    (stage/'media'/'architecture.svg').write_bytes(site_inputs['assets/architecture.svg'])
+    (stage/'media'/'parallel-boot.svg').write_bytes(site_inputs['assets/parallel-boot.svg'])
     for name in ('shared-deployment-paths.svg','shared-component-provenance.svg'):
-        shutil.copyfile(SRC/'assets'/name,stage/'media'/name)
+        (stage/'media'/name).write_bytes(site_inputs['assets/'+name])
     facts=f"""XNULINUX x86_64 | PRESS FACT SHEET
-XNULINUX is an independent x86_64 XNU and Darwin project following AFK-surf. It explores two development paths: XNULINUX Hosted targets an existing Linux system; XNU Fusion is a possible dedicated system combining Liquorix Linux, FKI and XNU. Both use Linux-owned hardware and drivers, a separate XNU payload and a version-matched Darwin user environment. Neither a complete hosted desktop nor an installable Fusion release has been qualified.
-Project and integration: XNULINUX / Mikorist. Linux platform: Liquorix / damentz (Steven Barrett) and Linux contributors. FKI and hosted reference: AFK-surf. Darwin kernel: Apple XNU and its contributors. Preserve original component names, notices and licenses; attribution is not endorsement. Product name clearance and distribution rights remain open.
-Latest public research {current_public_id} (CP{cp}); historical object inventory {checkpoint_label(mcp)}. Synced {stamp}.
+
+Adapt XNU to the PC, not the PC to the Mac.
+
+XNU Fusion targets a dedicated PC. GNU GRUB boots stock Liquorix, which owns
+the hardware. The XNU loader and FKI connect a separate Monterey kernel for
+Darwin programs. XNULINUX Hosted uses the shared XNU core on an existing
+Linux installation. Standalone XNU tests run separately in QEMU.
+
+Latest public evidence: {public_snapshot().get('summary') or latest_hosted()}
+Engineering report: {REPO}/blob/{gh["sha"]}/{report}
+Current status: {BASE}/status/
+Physical hardware observations: {BASE}/hardware/
+Earlier standalone result: {latest_functional()}
+
+Only reviewed open infrastructure is eligible for distribution. Proprietary
+Apple software, including macOS and Recovery, is excluded from public packages.
+Licensing and attribution: {BASE}/licensing/
+
+Project owner: Mikorist
+Engineering source: {REPO}
+ARM64 upstream: https://github.com/AFK-surf/xnulinux
+x86 backend reference: https://github.com/cxgreat2014/Beringia
+Linux platform: Liquorix, Steven Barrett and Linux contributors
+Darwin kernel: Apple Open Source and XNU contributors
+Artwork notices: https://github.com/mikorist/xnulinux-website/blob/main/ASSETS.md
 Website: {BASE}
-Source: {REPO}
-Upstream: https://github.com/AFK-surf/xnulinux
-
-XNULINUX x86_64 is an independent experimental open-source project
-exploring Linux-hosted XNU/Darwin and a possible dedicated dual-kernel package on Intel and AMD PCs.
-It is not an installable operating system or a qualified macOS runtime.
-
-Development paths: XNULINUX Hosted on existing Linux (Intel and AMD);
-XNU Fusion as a possible dedicated GNU GRUB package with Linux, FKI and XNU.
-XNU-only QEMU tests remain diagnostic evidence. No custom bootloader required.
-These are architecture objectives, not complete qualification.
-Design goals: physical CPU execution, real GPU acceleration through
-qualified Linux graphics infrastructure, maximum practical measured
-performance, compact implementation and regression-driven stability.
-These are objectives, not demonstrated capabilities.
-
-Published evidence:
-- CP627: owned Darwin PID 1 fixture completed ordinary standalone
-  Intel-model emulation on both development hosts, not Apple launchd.
-- {checkpoint_label(mcp)}: {n:,} regenerated and {remaining:,} retained of {total:,} link inputs.
-  This is input-level reproduction, not project completion.
-- Latest hosted evidence: {latest_hosted()}
-- Latest functional evidence: {latest_functional()}
-- Full AMD boot: {gates['complete_amd_boot']}; physical hosted execution: {gates['complete_hosted_boot']}.
-- Clean-source build: {gates['clean_source_build']}; source licensing clearance: {gates['source_license_clearance']}.
-- Performance evidence: {BASE}/performance/ (isolated QEMU TCG; not physical performance).
-- The CP627 fixture is not evidence of macOS application execution; consult the latest qualification matrix.
-
-Evidence: {REPO}/blob/main/{report}
-Status: {BASE}/status/
-Contact: project owner Mikorist, via public project repository.
-Attribution: derived from AFK-surf/xnulinux; not affiliated with Apple.
-Artwork identifies the project; retain attribution and review source notices.
+Public source commit: {gh["sha"]}
 """
     (stage/'media'/'fact-sheet.txt').write_text(facts)
     with zipfile.ZipFile(stage/'media'/'xnulinux-press-kit.zip','w',zipfile.ZIP_DEFLATED) as z:
-        for name,arc in [('logo.svg','xnulinux-logo.svg'),('media/social.png','xnulinux-social.png'),('media/fact-sheet.txt','fact-sheet.txt'),('media/shared-deployment-paths.svg','xnulinux-shared-deployment-paths.svg'),('media/shared-component-provenance.svg','xnulinux-shared-component-provenance.svg')]:z.write(stage/name,arc)
-    (stage/'project-summary.json').write_text(json.dumps({'source':REPO+'/blob/main/PROJECT-STATE.json','research_checkpoint':cp,'public_id':current_public_id,'metrics_checkpoint':mcp,'metrics_public_id':checkpoint_label(mcp),'regenerated':n,'retained':remaining,'total':total,'qualification_gates':gates,'desktop_progress':d.get('desktop_progress'),'product':d.get('product'),'development_tracks':{'historical_reproduction':{'reference_checkpoint':602,'inventory_checkpoint':mcp,'regenerated':n,'retained':remaining,'total':total},'functional_monterey':{'latest_published_evidence':latest_functional()},'hosted_monterey':{'latest_published_evidence':latest_hosted()}},'synchronized_at':stamp,'report':report,'build_fingerprint':digest,'source_commit':gh['sha'],'github':gh},indent=2)+'\n')
-    (stage/'search-index.json').write_text(json.dumps([{'url':'/'+(s+'/' if s else ''),'title':t,'description':desc,'text':plain(b)[:35000]} for s,(t,desc,b) in custom.items()],ensure_ascii=False))
+        # Write the same verified bytes consumed by the renderer.
+        for source, arc in [
+                ('templates/logo.svg', 'xnulinux-logo.svg'),
+                ('assets/social.png', 'xnulinux-social.png'),
+                ('assets/shared-deployment-paths.svg', 'xnulinux-shared-deployment-paths.svg'),
+                ('assets/shared-component-provenance.svg', 'xnulinux-shared-component-provenance.svg')]:
+            write_zip_member(z, arc, site_inputs[source])
+        write_zip_member(z, 'fact-sheet.txt', facts.encode('utf-8'))
+    (stage/'project-summary.json').write_text(json.dumps({'source':REPO+'/blob/'+gh['sha']+'/PROJECT-STATE.json','research_checkpoint':cp,'public_id':current_public_id,'metrics_checkpoint':mcp,'metrics_public_id':checkpoint_label(mcp),'regenerated':n,'retained':remaining,'total':total,'qualification_gates':gates,'current_status':d.get('current_status'),'desktop_progress':d.get('desktop_progress'),'product':d.get('product'),'development_tracks':{'historical_reproduction':{'reference_checkpoint':602,'inventory_checkpoint':mcp,'regenerated':n,'retained':remaining,'total':total},'functional_monterey':{'latest_published_evidence':latest_functional()},'hosted_monterey':{'latest_published_evidence':latest_hosted()}},'synchronized_at':stamp,'report':report,'build_fingerprint':digest,'source_commit':gh['sha'],'github':dict(sorted(gh.items()))},indent=2)+'\n')
+    (stage/'search-index.json').write_text(json.dumps([{'url':'/'+(s+'/' if s else ''),'title':t,'description':desc,'text':plain(b)} for s,(t,desc,b) in custom.items()],ensure_ascii=False))
     sitemap_for(stage)
     previous_feed=OUT/'current'/'feed-history.json'
     entries=json.loads(previous_feed.read_text()) if previous_feed.exists() else []
     if not entries or entries[0]['cp']!=cp or entries[0].get('report')!=report or entries[0].get('report_id')!=d.get('desktop_progress',{}).get('report_id'):
-        entries.insert(0,{'cp':cp,'metrics_cp':mcp,'n':n,'remaining':remaining,'total':total,'sha':gh['sha'],'report':report,'date':gh['commit_date'],'public_id':current_public_id,'report_date':d.get('desktop_progress',{}).get('report_date'),'report_id':d.get('desktop_progress',{}).get('report_id'),'standalone':latest_functional(),'hosted':latest_hosted()})
+        entries.insert(0,{'cp':cp,'metrics_cp':mcp,'n':n,'remaining':remaining,'total':total,'sha':gh['sha'],'report':report,'date':gh['commit_date'],'public_id':current_public_id,'report_date':d.get('desktop_progress',{}).get('report_date'),'report_id':d.get('desktop_progress',{}).get('report_id'),'standalone':latest_functional(),'hosted':latest_hosted(),'title':public_snapshot().get('title'),'summary':public_snapshot().get('summary')})
     entries=entries[:30]
     # Keep historical feed identities and evidence, correct the superseded product wording.
     for entry in entries:
@@ -585,10 +678,11 @@ Artwork identifies the project; retain attribution and review source notices.
     from email.utils import format_datetime
     rss_items=[];atom_items=[]
     for entry in entries:
-        title=f"Research update {entry.get('public_id',checkpoint_label(entry['cp']))}"
+        title=entry.get("title") or f"Research update {entry.get('public_id',checkpoint_label(entry['cp']))}"
         url=REPO+'/blob/'+entry['sha']+'/'+entry['report']
         desc=f"Historical input inventory {checkpoint_label(entry['metrics_cp'])}: {entry['n']:,} regenerated and {entry['remaining']:,} retained of {entry['total']:,}. See report for scope."
-        if entry.get('standalone'):desc+=' VM diagnostics: '+entry['standalone']+' Hosted: '+entry.get('hosted','See report.')
+        if entry.get('summary'):desc=entry['summary']
+        elif entry.get('standalone'):desc+=' VM diagnostics: '+entry['standalone']+' Hosted: '+entry.get('hosted','See report.')
         elif entry['sha']==gh['sha']:desc+=' VM diagnostics: '+latest_functional()+' Hosted: '+latest_hosted()
         date=entry['date']; pub=format_datetime(dt.datetime.fromisoformat(date.replace('Z','+00:00')),usegmt=True)
         guid=f"xnulinux-{entry['sha']}" if entry.get('report_date') else f"xnulinux-cp{entry['cp']}"
@@ -598,14 +692,7 @@ Artwork identifies the project; retain attribution and review source notices.
     (stage/'atom.xml').write_text('<?xml version="1.0" encoding="UTF-8"?><feed xmlns="http://www.w3.org/2005/Atom"><title>XNULINUX x86_64 Research</title><id>'+BASE+'/atom.xml</id><link rel="self" href="'+BASE+'/atom.xml"/><link href="'+BASE+'/devlog/"/><updated>'+entries[0]['date']+'</updated><author><name>XNULINUX project</name></author>'+''.join(atom_items)+'</feed>')
     for p in stage.rglob('*'):
         if p.is_file():p.chmod(0o644)
-    class Links(HTMLParser):
-        def handle_starttag(self,tag,attrs):
-            for k,v in attrs:
-                if k in ('href','src') and v and v.startswith('/') and not v.startswith('//'):
-                    path=stage/urllib.parse.urlsplit(v).path.lstrip('/')
-                    if path.is_dir():path=path/'index.html'
-                    if not path.is_file():raise ValueError('broken internal asset: '+v)
-    for p in stage.rglob('index.html'):Links().feed(p.read_text())
+    verify_page_links(stage)
     for name in ('rss.xml','atom.xml','sitemap.xml'):ET.parse(stage/name)
     with zipfile.ZipFile(stage/'media'/'xnulinux-press-kit.zip') as z:
         if z.testzip() is not None:raise ValueError('corrupt media kit')
@@ -617,7 +704,7 @@ Artwork identifies the project; retain attribution and review source notices.
     builds=sorted((p for p in OUT.glob('build-*') if p.is_dir()),key=lambda p:p.stat().st_mtime,reverse=True)
     for p in builds[3:]:
         if p!=stage:shutil.rmtree(p)
-    print(f'Published {current_public_id}, metrics {checkpoint_label(mcp)}: {n}/{total}; {len(custom)} pages; {stage}')
+    print(f'{"Local preview" if args.preview_from else "Built release"} {current_public_id}, metrics {checkpoint_label(mcp)}: {n}/{total}; {len(custom)} pages; {stage}')
 except Exception:
     if not (OUT/'current').is_symlink() or (OUT/'current').resolve()!=stage:shutil.rmtree(stage,ignore_errors=True)
     raise
