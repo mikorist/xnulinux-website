@@ -13,3 +13,5 @@ Source project: https://github.com/mikorist/xnulinux-x86_64
 Upstream: https://github.com/AFK-surf/xnulinux
 
 The shared Monterey diagrams in `assets/shared-deployment-paths.svg` and `assets/shared-component-provenance.svg` are editable project editorial diagrams mirrored from the engineering repository. They illustrate the proposed candidate and upstream provenance, not a running hosted system. Use these in current coverage; the older architecture assets are retained as historical illustrations.
+
+The two dp361-darwin-desktop PNGs record actual standalone DP361 development guest output and a maintainer screenshot. The file-read capture is losslessly converted from its verified PPM. The owner screenshot is cropped to the application interior and normalized to the original two-color palette. Both are provided for project editorial coverage with attribution to the project and its upstream contributors, including the Ka-Ping Yee font. Neither represents a working macOS or Linux-hosted desktop. See the December 12 engineering report for provenance.

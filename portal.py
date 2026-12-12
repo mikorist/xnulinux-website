@@ -39,8 +39,10 @@ def github():
     return vals
 # Approved static inputs for this website source revision. See LICENSE and ASSETS.md.
 # Review provenance and permitted editorial use before changing any entry.
-PUBLIC_CONTENT_COMMIT = "15e3584815ddfd244546335103f40eb88d3835f9"
+PUBLIC_CONTENT_COMMIT = "a95cc5246c431ac49ae03787c97c82f97182dc4e"
 PUBLIC_SITE_INPUTS = {
+    "assets/dp361-darwin-desktop-file-read.png": (6348, "7a5085346496baba407f1c264b25c145bfdf2a8330a9ae349585696d1d0336c3"),
+    "assets/dp361-darwin-desktop-owner.png": (4191, "f89115ed198686f13ce7420d0edb4a7dbe7f21f0c04add8e8ed84cdc9ac080bb"),
     "assets/architecture.svg": (2094, "53b7b38a6205929b32f9b5e7f6e45f8f90717d78c2c18eeefcb5c008432a022c"),
     "assets/parallel-boot.svg": (1943, "9aa61fa3ab4c36fe92f618ce4243a572b843bc91a5b24a97f5d2027e963d13ac"),
     "assets/shared-component-provenance.svg": (4262, "d985a63072e47944cf046f1b614884bbfbd040875ef1381f8eabc8816f9ff793"),

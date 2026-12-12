@@ -113,6 +113,19 @@ def public_snapshot():
     return d.get('current_status', {})
 
 
+def desktop_demo():
+    if not public_snapshot().get('standalone_desktop_observed', False):
+        return ''
+    return ('<section class="section" id="darwin-desktop"><h2>Darwin has a terminal and two windows</h2>'
+            '<p>Actual standalone DP361 guest output. Direct GRUB to XNU in QEMU, not a dual-kernel Fusion or Hosted boot. '
+            'The development shell runs Darwin programs and the file browser reads HFS+ files. Both CPU models produced identical captured pixels.</p>'
+            '<figure class="architecture-figure shared-figure"><a href="/media/dp361-darwin-desktop-file-read.png">'
+            '<img src="/media/dp361-darwin-desktop-file-read.png" alt="Darwin development desktop, terminal and HFS file browser" width="640" height="400" loading="lazy"></a>'
+            '<figcaption>R94: guest-composed software display, verified from raw guest records. Scripted XCB input. Not Apple WindowServer.</figcaption></figure>'
+            '<p><a href="/media/dp361-darwin-desktop-owner.png">Maintainer screenshot</a> (cropped, original palette normalized) · '
+            +link(report, 'Read the complete engineering report')+'</p></section>')
+
+
 def latest_update():
     snap = public_snapshot()
     date = snap.get('date') or d.get('desktop_progress', {}).get('report_date')
@@ -242,12 +255,12 @@ def historical_matrix():
 def matrix():
     return f'''<div class="table-wrap" tabindex="0" role="region" aria-label="Scrollable data table"><table><thead><tr><th>Qualification</th><th>State</th><th>Scope / evidence</th></tr></thead><tbody><tr><td>AMD-model full boot</td><td>{gate('complete_amd_boot')}</td><td>Independent vendor qualification; the historical native Ryzen KVM component tests are separate evidence.</td></tr><tr><td>Complete Linux-hosted XNU</td><td>{gate('complete_hosted_boot')}</td><td>Scoped evidence does not qualify the full kernel or Darwin userspace.</td></tr><tr><td>Clean-source build</td><td>{gate('clean_source_build')}</td><td>Retained executable input reproduction is not a clean-source build.</td></tr><tr><td>Source licensing clearance</td><td>{gate('source_license_clearance')}</td><td>No blanket rights or binary distribution approval asserted.</td></tr></tbody></table></div>'''
 home=f'''<section class="hero"><div class="hero-copy"><p class="kicker">INDEPENDENT OPEN SOURCE RESEARCH · x86_64</p><h1>XNULINUX<span class="accent">.</span></h1><p class="lead"><strong>XNU for the PC.</strong></p><p>Independent XNU and Darwin research on x86_64.</p><p class="lead">Adapt XNU to the PC, not the PC to the Mac.</p><p>Built on the work of <a href="https://github.com/AFK-surf/xnulinux">AFK-surf/xnulinux</a>. Linux owns the hardware. XNU is the kernel for Darwin programs.</p><p><strong>Your PC. Your kernel. Your freedom.</strong></p><div class="actions"><a class="button" href="/status/">Current Status <span aria-hidden="true">→</span></a><a class="button secondary" href="{REPO}">View source on GitHub ↗</a></div><p class="fine"><span class="pill hold">EXPERIMENTAL</span> Research in progress. No installable OS or working macOS application environment yet.</p><p class="hero-license"><a href="/licensing/">Open source &amp; licensing <span aria-hidden="true">↗</span></a><span>GPL · APSL · MIT · BSD</span></p></div><div class="hero-art"><div class="art-grid"></div><div class="art-label"><span>XNULINUX / x86_64</span><span>R&amp;D</span></div><img src="/logo.svg" alt="XNULINUX project mascot" width="329" height="337" fetchpriority="high"><div class="art-bottom"><span>GenuineIntel</span><span>AuthenticAMD</span></div></div></section>
-{latest_update()}{parallel_boot()}
+{latest_update()}{desktop_demo()}{parallel_boot()}
 {shared_architecture_figures()}
 <section class="section split"><div><h2>Read the engineering record</h2><p>The reports preserve the original test environment, the failures and the fixes. The monograph follows the investigation from the first assembly objects through the linker and into execution.</p><a class="button secondary" href="/research/">Engineering reports</a> <a href="/docs/read/monograph/">Research monograph</a></div><div class="panel"><h2>Source and distribution</h2><p>The public project carries reviewed open infrastructure. Proprietary Apple software stays outside its repositories, packages and images.</p><a href="/licensing/">Licensing and distribution policy</a> · <a href="/press/">Press and media</a></div></section>
 {statistics(gh)}'''
-status=intro('Current Status','Builds, process tests, isolated kernel work and physical observations have different scopes.')+latest_update()+observations()+'<section class="section"><h2>Qualification matrix</h2>'+matrix()+f'<p>{link("docs/qualification-matrix.md","Full qualification matrix")} · {link("PROJECT-STATE.json","Original project state")}</p></section>'+earlier_research(historical_matrix()+development_tracks()+desktop_metric()+metric()+chart()+boot_timing_note())+source_note()
-research=intro('Research & evidence','Here is the work, including the parts that did not work. The monograph tells the story; the reports and manifests let you check it.')+latest_update()+earlier_research()+tiles([('CHRONOLOGY','Research archive',REPO+'/blob/main/research/README.md','Dated reports and checkpoint history.'),('MONOGRAPH','Research monograph',REPO+'/blob/main/research/monograph/README.md','An engineering history: the problems, the reasoning, the failures and the fixes.'),('VALIDATION','Evidence index',REPO+'/blob/main/docs/evidence/README.md','Published evidence and scope boundaries.'),('MATRIX','Qualification matrix',REPO+'/blob/main/docs/qualification-matrix.md','Pass, hold and per-target gates.'),('TESTS','Public tests',REPO+'/blob/main/tests/README.md','Start with documented userspace tests.'),('HISTORY','Source commits',REPO+'/commits/main/','Version history and reviewed changes.')])+source_note()
+status=intro('Current Status','Builds, process tests, isolated kernel work and physical observations have different scopes.')+latest_update()+desktop_demo()+observations()+'<section class="section"><h2>Qualification matrix</h2>'+matrix()+f'<p>{link("docs/qualification-matrix.md","Full qualification matrix")} · {link("PROJECT-STATE.json","Original project state")}</p></section>'+earlier_research(historical_matrix()+development_tracks()+desktop_metric()+metric()+chart()+boot_timing_note())+source_note()
+research=intro('Research & evidence','Here is the work, including the parts that did not work. The monograph tells the story; the reports and manifests let you check it.')+latest_update()+desktop_demo()+earlier_research()+tiles([('CHRONOLOGY','Research archive',REPO+'/blob/main/research/README.md','Dated reports and checkpoint history.'),('MONOGRAPH','Research monograph',REPO+'/blob/main/research/monograph/README.md','An engineering history: the problems, the reasoning, the failures and the fixes.'),('VALIDATION','Evidence index',REPO+'/blob/main/docs/evidence/README.md','Published evidence and scope boundaries.'),('MATRIX','Qualification matrix',REPO+'/blob/main/docs/qualification-matrix.md','Pass, hold and per-target gates.'),('TESTS','Public tests',REPO+'/blob/main/tests/README.md','Start with documented userspace tests.'),('HISTORY','Source commits',REPO+'/commits/main/','Version history and reviewed changes.')])+source_note()
 book=d.get('monograph',{})
 if type(book.get('public_chapters')) is int and type(book.get('indexed_source_records')) is int:
     research+='<section class="section"><h2>From the linker to the first instruction</h2><p>Why did we reject an object with the right symbol? Why did a more complete syscall table produce more unresolved names? Those are the sorts of questions the book follows. It is not a list of green check marks.</p><p>'+f'{book["public_chapters"]:,} individual chapters from {book["indexed_source_records"]:,} indexed journal records. The rest of the chronology is available as research reports; indexed does not mean written or independently reproduced.'+'</p><p><a class="button secondary" href="/docs/read/monograph/">Open the research monograph →</a></p></section>'
@@ -407,6 +420,9 @@ custom['handbook']=(title,description,body+'<section class="section"><h2>Exercis
 
 title,description,body=custom['handbook']
 custom['handbook']=(title,description,body+'<section class="section"><h2>Exercise: a retained build is not a fresh build</h2><p>Compare the candidate manifest with the actual files, and distinguish a reduced build stage from the original source tree. Reconcile changed header consumers before a new link; retain failed attempts and warning policy. Verify the real target artifacts, not just their import names. Keep standalone regression, hosted execution and clean-source reconstruction separate.</p><p>'+link('research/2026-12/dp361-interim/reports/2026-12-10-first-complete-shared-monterey-build.md','December 10 shared Monterey build')+'</p></section>')
+
+title,description,body=custom["handbook"]
+custom["handbook"]=(title,description,body+'<section class="section"><h2>Exercise: a desktop has a provenance</h2><p>Pin the guest kernel and ISO, inspect actual process and PTY records, and reconstruct the captured pixels. Separate standalone GRUB/XNU from Hosted and Fusion. Preserve negative provider tests beside the successful user workload.</p><p>'+link(report,"December 12 desktop evidence")+'</p></section>')
 
 asset_version=hashlib.sha256(site_inputs['assets/style.css']+site_inputs['assets/site.js']).hexdigest()[:12]
 
@@ -619,6 +635,8 @@ try:
         for name,raw in benchmark_assets.items():(target/name).write_bytes(raw)
 
     (stage/'media'/'social.png').write_bytes(site_inputs['assets/social.png'])
+    for name in ('dp361-darwin-desktop-file-read.png','dp361-darwin-desktop-owner.png'):
+        (stage/'media'/name).write_bytes(site_inputs['assets/'+name])
     (stage/'media'/'architecture.svg').write_bytes(site_inputs['assets/architecture.svg'])
     (stage/'media'/'parallel-boot.svg').write_bytes(site_inputs['assets/parallel-boot.svg'])
     for name in ('shared-deployment-paths.svg','shared-component-provenance.svg'):
