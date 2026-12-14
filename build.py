@@ -133,7 +133,7 @@ def latest_update():
     summary = snap.get('summary') or latest_hosted()
     when = f'<time datetime="{e(date)}">{e(date)}</time>' if date else ''
     return (f'<section class="section current-update">{when}<h2>{e(heading)}</h2>'
-            f'<p>{e(summary)}</p><p>{link(report, "Read the engineering report")} · '
+            f'<p>{e(summary)}</p>'+''.join('<p>'+e(note)+'</p>' for note in snap.get("milestone_notes", []))+f'<p>{link(report, "Read the engineering report")} · '
             '<a href="/status/#observations">Results by test environment</a></p></section>')
 
 
@@ -249,7 +249,7 @@ def intro(title,desc): return f'<header class="page-intro"><p class="kicker">XNU
 def source_note():
     return f'<p class="source-note">Public research: {current_public_id} · Site generated {e(stamp)} (UTC). Source <a href="{REPO}/commit/{gh["sha"]}">{gh["sha"][:8]}</a>. {link(report,"Latest research report")} · <a href="/project-summary.json">Machine-readable summary</a>. Sync time is not the research publication date.</p>'
 def boot_timing_note():
-    return '<section class="panel" id="boot-timing"><h2>A word about boot times.</h2><p>The times in our boot test reports are host-side observation times under QEMU TCG software emulation, not native XNU boot times. A screenshot taken 100 seconds into a test tells us when we checked, not when the kernel finished booting.</p><p>We\'re testing whether the thing works, not how fast it boots. So don\'t mistake a 90-second test run for an operating system that takes a minute and a half to start. Native boot performance will be measured separately on real hardware.</p><p>The PID 1 marker is an owned test program, not desktop readiness. Guest kernel timestamps are a separate clock domain, not independent physical wall-clock measurements.</p></section>'
+    return '<section class="panel" id="boot-timing"><h2>A word about boot times.</h2><p>Earlier standalone boot reports use host-side observations under QEMU TCG. R112 reports Linux-relative KVM guest timestamps, not physical power-on-to-terminal performance. A screenshot taken 100 seconds into a test tells us when we checked, not when the kernel finished booting.</p><p>We\'re testing whether the thing works, not how fast it boots. So don\'t mistake a 90-second test run for an operating system that takes a minute and a half to start. Native boot performance will be measured separately on real hardware.</p><p>The PID 1 marker is an owned test program, not desktop readiness. Guest kernel timestamps are a separate clock domain, not independent physical wall-clock measurements.</p></section>'
 def historical_matrix():
     return f'''<div class="table-wrap"><table><thead><tr><th>Earlier test</th><th>State</th><th>Scope</th></tr></thead><tbody><tr><td>CP627 · Intel-model standalone PID 1</td><td><span class="pill scoped">PASS · SCOPED</span></td><td>CP627: owned Darwin fixture, ordinary console completion in Broadwell-v2 TCG on both development hosts; not launchd or native hosted execution.</td></tr><tr><td>XNU-only QEMU diagnostics (Intel and AMD)</td><td><span class="pill scoped">SCOPED EVIDENCE</span></td><td>{e(latest_functional())} See current published report for exact scope.</td></tr></tbody></table></div>'''
 def matrix():
@@ -428,7 +428,7 @@ title,description,body=custom["handbook"]
 custom["handbook"]=(title,description,body+'<section class="section"><h2>Exercise: a rejected mapping is a scoped result</h2><p>Preserve the first observed failure and exact test identity. Distinguish pre-entry resource failures, executed guest startup, offline regression controls and a proven producer. A retained memory protection is not a finished boot. Count new observations only.</p><p>'+link("research/2026-12/dp361-interim/reports/2026-12-13-fusion-late-monterey-startup.md","December 13 Fusion startup evidence")+'</p></section>')
 
 title,description,body=custom["handbook"]
-custom["handbook"]=(title,description,body+'<section class="section"><h2>Exercise: root mount is not PID 1 execution</h2><p>Pin the real boot, distinguish seal and root mount from an init loader attempt, and record the first rejected publication. Profile service readiness before claiming a boot speed improvement.</p><p>'+link(report,"December 14 Fusion root evidence")+'</p></section>')
+custom["handbook"]=(title,description,body+'<section class="section"><h2>Exercise: prove a working Darwin terminal</h2><p>Keep the exact boot identity. Verify PID 1, Mach IPC, PTY, child exec and actual command results. Compare the software flags image with the architectural return frame. Separate shell exit from guest teardown, and measured readiness from arithmetic estimates.</p><p>'+link(report,"R112 terminal evidence")+'</p></section>')
 
 asset_version=hashlib.sha256(site_inputs['assets/style.css']+site_inputs['assets/site.js']).hexdigest()[:12]
 
