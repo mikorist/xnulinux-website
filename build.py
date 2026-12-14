@@ -123,7 +123,7 @@ def desktop_demo():
             '<img src="/media/dp361-darwin-desktop-file-read.png" alt="Darwin development desktop, terminal and HFS file browser" width="640" height="400" loading="lazy"></a>'
             '<figcaption>R94: guest-composed software display, verified from raw guest records. Scripted XCB input. Not Apple WindowServer.</figcaption></figure>'
             '<p><a href="/media/dp361-darwin-desktop-owner.png">Maintainer screenshot</a> (cropped, original palette normalized) · '
-            +link(report, 'Read the complete engineering report')+'</p></section>')
+            +link('research/2026-12/dp361-interim/reports/2026-12-12-darwin-terminal-and-two-window-desktop.md', 'Read the standalone desktop report')+'</p></section>')
 
 
 def latest_update():
@@ -422,7 +422,13 @@ title,description,body=custom['handbook']
 custom['handbook']=(title,description,body+'<section class="section"><h2>Exercise: a retained build is not a fresh build</h2><p>Compare the candidate manifest with the actual files, and distinguish a reduced build stage from the original source tree. Reconcile changed header consumers before a new link; retain failed attempts and warning policy. Verify the real target artifacts, not just their import names. Keep standalone regression, hosted execution and clean-source reconstruction separate.</p><p>'+link('research/2026-12/dp361-interim/reports/2026-12-10-first-complete-shared-monterey-build.md','December 10 shared Monterey build')+'</p></section>')
 
 title,description,body=custom["handbook"]
-custom["handbook"]=(title,description,body+'<section class="section"><h2>Exercise: a desktop has a provenance</h2><p>Pin the guest kernel and ISO, inspect actual process and PTY records, and reconstruct the captured pixels. Separate standalone GRUB/XNU from Hosted and Fusion. Preserve negative provider tests beside the successful user workload.</p><p>'+link(report,"December 12 desktop evidence")+'</p></section>')
+custom["handbook"]=(title,description,body+'<section class="section"><h2>Exercise: a desktop has a provenance</h2><p>Pin the guest kernel and ISO, inspect actual process and PTY records, and reconstruct the captured pixels. Separate standalone GRUB/XNU from Hosted and Fusion. Preserve negative provider tests beside the successful user workload.</p><p>'+link("research/2026-12/dp361-interim/reports/2026-12-12-darwin-terminal-and-two-window-desktop.md","December 12 desktop evidence")+'</p></section>')
+
+title,description,body=custom["handbook"]
+custom["handbook"]=(title,description,body+'<section class="section"><h2>Exercise: a rejected mapping is a scoped result</h2><p>Preserve the first observed failure and exact test identity. Distinguish pre-entry resource failures, executed guest startup, offline regression controls and a proven producer. A retained memory protection is not a finished boot. Count new observations only.</p><p>'+link("research/2026-12/dp361-interim/reports/2026-12-13-fusion-late-monterey-startup.md","December 13 Fusion startup evidence")+'</p></section>')
+
+title,description,body=custom["handbook"]
+custom["handbook"]=(title,description,body+'<section class="section"><h2>Exercise: root mount is not PID 1 execution</h2><p>Pin the real boot, distinguish seal and root mount from an init loader attempt, and record the first rejected publication. Profile service readiness before claiming a boot speed improvement.</p><p>'+link(report,"December 14 Fusion root evidence")+'</p></section>')
 
 asset_version=hashlib.sha256(site_inputs['assets/style.css']+site_inputs['assets/site.js']).hexdigest()[:12]
 
