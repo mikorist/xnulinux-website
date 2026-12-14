@@ -428,7 +428,7 @@ title,description,body=custom["handbook"]
 custom["handbook"]=(title,description,body+'<section class="section"><h2>Exercise: a rejected mapping is a scoped result</h2><p>Preserve the first observed failure and exact test identity. Distinguish pre-entry resource failures, executed guest startup, offline regression controls and a proven producer. A retained memory protection is not a finished boot. Count new observations only.</p><p>'+link("research/2026-12/dp361-interim/reports/2026-12-13-fusion-late-monterey-startup.md","December 13 Fusion startup evidence")+'</p></section>')
 
 title,description,body=custom["handbook"]
-custom["handbook"]=(title,description,body+'<section class="section"><h2>Exercise: prove a working Darwin terminal</h2><p>Keep the exact boot identity. Verify PID 1, Mach IPC, PTY, child exec and actual command results. Compare the software flags image with the architectural return frame. Separate shell exit from guest teardown, and measured readiness from arithmetic estimates.</p><p>'+link(report,"R112 terminal evidence")+'</p></section>')
+custom["handbook"]=(title,description,body+'<section class="section"><h2>Exercise: prove a working Darwin terminal</h2><p>Preserve the original rejected timeline and raw serial stream. Verify the exact transport transformation and independent command response. Confirm real IOKit service completion rather than shortening timeouts. Separate the 12.787-second KVM result from physical timing and controlled drain.</p><p>'+link(report,"R112 terminal evidence")+'</p></section>')
 
 asset_version=hashlib.sha256(site_inputs['assets/style.css']+site_inputs['assets/site.js']).hexdigest()[:12]
 
