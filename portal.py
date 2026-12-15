@@ -39,7 +39,7 @@ def github():
     return vals
 # Approved static inputs for this website source revision. See LICENSE and ASSETS.md.
 # Review provenance and permitted editorial use before changing any entry.
-PUBLIC_CONTENT_COMMIT = "aec5cde5fb69381065a05258320b6cf6ba6ea867"
+PUBLIC_CONTENT_COMMIT = "fdc477ba67cb55a17a7563361390257c762f7746"
 PUBLIC_SITE_INPUTS = {
     "assets/dp361-darwin-desktop-file-read.png": (6348, "7a5085346496baba407f1c264b25c145bfdf2a8330a9ae349585696d1d0336c3"),
     "assets/dp361-darwin-desktop-owner.png": (4191, "f89115ed198686f13ce7420d0edb4a7dbe7f21f0c04add8e8ed84cdc9ac080bb"),
@@ -53,7 +53,7 @@ PUBLIC_SITE_INPUTS = {
     "templates/404.html": (392, "b1a3aa3f80f4c4bba6d7f572e25e60f65cc194cebcef98c535ca79a811439754"),
     "templates/about/index.html": (4423, "21ed2112ca091d3f8a2819a8ba9fd9466590608311145ee49d1b37d95ce2c6f5"),
     "templates/architecture/index.html": (757, "cbe45c7f1b1e6709c1c7727056f20a2732ed13eebc28c224148a017456e69183"),
-    "templates/build/index.html": (1789, "5b5e7d5dfe553139e7a71025530a1f8ebcb21b658c03e7f992ca9eb9375dea7f"),
+    "templates/build/index.html": (2700, "ae6857f2cf4441fafbf51d047d264efaae146ea9b406dd6ad56f5dcac1cda9e9"),
     "templates/community/index.html": (770, "8534e8579eaaeb11f29b5405ed48627d6f7d774c92c2b750430bf1f4bb62a925"),
     "templates/credits/index.html": (1241, "394d2dbe4cf43bddd6df0a1e43a235903521b7f78035a5c95211e2268117dfcf"),
     "templates/docs/index.html": (3612, "e4526a5c5b0fcc8f8902bfc041d424ee06f72a630478b0b414f78c2f151fb6c4"),
@@ -274,6 +274,7 @@ class GitPreview:
 def doc_catalog(report,refs):
     catalog=[
       ("getting-started","Getting started","docs/getting-started.md"),
+      ("astra-reproduction","Astra: from a clone to the Recovery ISO","docs/astra-reproduction.md"),
       ("architecture","Architecture","docs/architecture.md"),
       ("hardware","Hardware compatibility","docs/hardware-compatibility.md"),
       ("qualification","Qualification matrix","docs/qualification-matrix.md"),

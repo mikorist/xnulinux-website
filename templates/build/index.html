@@ -2,7 +2,17 @@
 <html lang="en"><head><meta charset="utf-8"><title>Build and test | XNULINUX x86_64</title></head>
 <body><main>
 <h1>Build and test</h1>
-<p class="lead">Start with a test you can reproduce in a Linux process.</p>
+<p class="lead">Start with the public source, reproduce the checked inputs, then work toward the last Astra Recovery ISO.</p>
+<section class="section"><h2>From a clone to the Recovery ISO</h2>
+<p>The repository contains the shared XNU sources, Linux FKI, loader, source inventory and historical recipes. Begin with the offline checks and the source restore. The final media step still needs reconstructed prior build outputs and locally supplied inputs; this is not a ready-to-install operating system.</p>
+<pre><code>git clone https://github.com/mikorist/xnulinux-x86_64.git
+cd xnulinux-x86_64/targets/monterey/astra
+python3 -IB check-clone.py
+python3 -IB restore.py --out "$HOME/astra-src"
+python3 -IB build.py --tree "$HOME/astra-src" --check</code></pre>
+<p>Choose an unused output directory. These checks do not build an ISO. <a class="button" href="/docs/read/astra-reproduction/">Read the complete reconstruction guide</a></p>
+</section>
+<h2>Earlier independent public tests</h2>
 <pre><code>git clone https://github.com/mikorist/xnulinux-x86_64.git
 cd xnulinux-x86_64
 git rev-parse HEAD
